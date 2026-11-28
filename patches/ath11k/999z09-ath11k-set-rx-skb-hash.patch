@@ -39,7 +39,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
   */
 +static u32 ath11k_rx_hash_seed __read_mostly;
 +
-+static void ath11k_dp_rx_h_hash(struct ath11k *ar, struct sk_buff *msdu)
++static void ath11k_dp_rx_h_hash(struct ath11k *ar, struct sk_buff *msdu, u32 info2)
 +{
 +	struct ath11k_skb_rxcb *rxcb = ATH11K_SKB_RXCB(msdu);
 +	u32 hash;
@@ -75,7 +75,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +	/* The hardware hashed the 5-tuple of a frame it parsed, which mac80211's
 +	 * queue selection and the queueing disciplines would dissect again
 +	 */
-+	ath11k_dp_rx_h_hash(ar, msdu);
++	ath11k_dp_rx_h_hash(ar, msdu, info2);
 +
 +	if (ip_csum_fail || l4_csum_fail)
 +		return;

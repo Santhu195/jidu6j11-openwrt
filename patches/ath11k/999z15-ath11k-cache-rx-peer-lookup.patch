@@ -26,12 +26,16 @@ station's address.
 Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 --- a/drivers/net/wireless/ath/ath11k/core.h
 +++ b/drivers/net/wireless/ath/ath11k/core.h
-@@ -132,2 +132,4 @@ struct ath11k_skb_rxcb {
+@@ -143,6 +143,8 @@ struct ath11k_skb_rxcb {
  	bool is_eapol;
+ 	/* the Ethernet frame was converted back to an 802.11 frame */
+ 	bool eth_native;
 +	/* sta holds the station of the peer ath11k_dp_rx_h_mpdu() found */
 +	bool sta_valid;
  	struct hal_rx_desc *rx_desc;
-@@ -150,6 +152,7 @@ struct ath11k_skb_rxcb {
+ 	u8 err_rel_src;
+ 	u8 err_code;
+@@ -152,6 +154,7 @@ struct ath11k_skb_rxcb {
  	u8 tid;
  	u16 peer_id;
  	u16 seq_no;
@@ -55,7 +59,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	if (peer) {
  		if (rxcb->is_mcbc)
  			enctype = peer->sec_type_grp;
-@@ -2742,17 +2749,26 @@ static void ath11k_dp_rx_deliver_msdu(st
+@@ -2744,17 +2751,26 @@ static void ath11k_dp_rx_deliver_msdu(st
  	if (!(status->flag & RX_FLAG_ONLY_MONITOR))
  		decap = ath11k_dp_rx_h_msdu_start_decap_type(ar->ab, rxcb->rx_desc);
  
@@ -88,7 +92,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		   rxcb->tid,
  		   is_mcbc ? "mcast" : "ucast",
  		   rxcb->seq_no,
-@@ -3095,6 +3111,7 @@ try_again:
+@@ -3097,6 +3113,7 @@ try_again:
  			continue;
  		}
  
@@ -96,7 +100,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		rxcb->is_first_msdu = !!(desc->rx_msdu_info.info0 &
  					 RX_MSDU_DESC_INFO0_FIRST_MSDU_IN_MPDU);
  		rxcb->is_last_msdu = !!(desc->rx_msdu_info.info0 &
-@@ -4579,6 +4596,7 @@ int ath11k_dp_rx_process_wbm_err(struct
+@@ -4581,6 +4598,7 @@ int ath11k_dp_rx_process_wbm_err(struct
  			continue;
  		}
  
@@ -104,7 +108,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		rxcb->err_rel_src = err_info.err_rel_src;
  		rxcb->err_code = err_info.err_code;
  		rxcb->rx_desc = (struct hal_rx_desc *)msdu->data;
-@@ -5513,6 +5531,7 @@ static int ath11k_dp_rx_mon_deliver(stru
+@@ -5515,6 +5533,7 @@ static int ath11k_dp_rx_mon_deliver(stru
  		rxs->flag |= RX_FLAG_ONLY_MONITOR;
  		ath11k_update_radiotap(ar, ppduinfo, mon_skb, rxs);
  

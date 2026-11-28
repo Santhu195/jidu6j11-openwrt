@@ -162,7 +162,9 @@ jobs:
               case "$f" in
                 core.h) grep -n -A35 -B8 'struct ath11k_soc_dp_stats' "$file" | head -100 || true ;;
                 debugfs.c) grep -n -A55 -B12 'ath11k_debugfs_dump_soc_dp_stats' "$file" | head -100 || true ;;
-                dp_rx.c) grep -n -A25 -B8 'ath11k_dp_rx_merge_flush' "$file" | head -100 || true ;;
+                dp_rx.c)
+                  grep -n -A45 -B10 'ath11k_dp_rx_h_hash\|ath11k_dp_rx_h_csum_offload\|ath11k_dp_rx_h_find_peer\|ath11k_dp_rx_h_mpdu_state\|ath11k_dp_rx_h_mpdu(' "$file" | head -300 || true
+                  grep -n -A25 -B8 'ath11k_dp_rx_merge_flush' "$file" | head -100 || true ;;
               esac
             done
             echo "===== ATH11K REJECT FILES ====="
@@ -173,9 +175,6 @@ jobs:
             echo "No prepared ath11k/ahb.c found; source preparation may have failed earlier."
           fi
 
-          else
-            echo "No prepared ath11k/ahb.c found; patch preparation may have failed earlier."
-          fi
 
       - name: Prepare target kernel and run source checks (no kernel build)
         working-directory: openwrt
