@@ -15,13 +15,13 @@ continues to follow the existing error path.
 
 Signed-off-by: OpenAI <noreply@openai.com>
 ---
- drivers/net/wireless/ath/ath11k/reg.c  | 12 ++++++++++++
- drivers/net/wireless/ath/ath11k/core.c | 10 ++++++++++
- 2 files changed, 22 insertions(+)
+ drivers/net/wireless/ath/ath11k/reg.c  | 13 +++++++++++++
+ drivers/net/wireless/ath/ath11k/core.c | 6 ++++++
+ 2 files changed, 19 insertions(+)
 
 --- a/drivers/net/wireless/ath/ath11k/reg.c
 +++ b/drivers/net/wireless/ath/ath11k/reg.c
-@@ -885,1 +885,12 @@
+@@ -885,1 +885,14 @@
  	ath11k_dbg(ab, ATH11K_DBG_WMI, "event reg handle chan list");
 +
 +	ath11k_info(ab,
