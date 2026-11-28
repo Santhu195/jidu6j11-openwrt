@@ -35,7 +35,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  	if (ce_attr->src_nentries)
  		ath11k_ahb_setbit32(ab, ce_id, ie1_reg_addr);
  
-@@ -290,5 +294,6 @@ static void ath11k_ahb_ce_irq_enable(struct ath11k_base *ab, u16 ce_id)
+@@ -290,6 +294,7 @@ static void ath11k_ahb_ce_irq_enable(struct ath11k_base *ab, u16 ce_id)
  		ath11k_ahb_setbit32(ab, ce_id + CE_HOST_IE_3_SHIFT,
  				    ie3_reg_addr);
  	}
