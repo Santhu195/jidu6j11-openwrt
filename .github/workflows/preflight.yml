@@ -1,5 +1,11 @@
 name: OpenWrt source preflight (no image build)
 
+# Keep only the newest source-preflight run for each branch; every push otherwise
+# starts another expensive OpenWrt source preparation against the same inputs.
+concurrency:
+  group: preflight-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
