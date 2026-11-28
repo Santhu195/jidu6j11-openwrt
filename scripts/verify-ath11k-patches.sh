@@ -125,16 +125,16 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8", errors="replace")
-match = re.search(r"(?ms)^[ \\t]*struct dp_rxdma_ring\\s*\\{(.*?)^[ \\t]*\\};", source)
+match = re.search(r"(?ms)^\s*struct dp_rxdma_ring\s*\{(.*?)^\s*\};", source)
 if not match:
     print(f"::error::Ath11k preflight: could not locate struct dp_rxdma_ring in {path}")
     raise SystemExit(1)
 
 body = match.group(1)
-if not re.search(r"(?m)^[ \\t]*void\\s*\\*\\s*\\*bufs\\s*;", body):
+if not re.search(r"(?m)^\s*void\s*\*\s*\*bufs\s*;", body):
     print(f"::error::Ath11k preflight: RX ring must use void **bufs after page-pool patch 9924 in {path}")
     raise SystemExit(1)
-if re.search(r"(?m)^[ \\t]*struct\\s+sk_buff\\s*\\*\\s*\\*bufs\\s*;", body):
+if re.search(r"(?m)^\s*struct\s+sk_buff\s*\*\s*\*bufs\s*;", body):
     print(f"::error::Ath11k preflight: obsolete skb-pointer RX buffer table remains in struct dp_rxdma_ring in {path}")
     raise SystemExit(1)
 
