@@ -1,7 +1,17 @@
-Recovery pagepool branch build requested 2026-11-29.
+Recovery pagepool branch build request — 2026-11-29.
 
-This marker requests exactly one six-SKU firmware build, but only after source-preflight succeeds for this exact commit. The build workflow must verify the exact branch head and reject duplicate builds.
+A full six-SKU image build is requested on this marker commit, but only after source-preflight succeeds for this exact commit SHA. The build workflow must verify the exact branch head and reject duplicate builds.
 
-Board-data status: current repository BDF files match firmware_qca-wireless PR #193 byte-for-byte. Both files currently contain JIDU<model>m variants; do not rename variants or replace calibration payloads without proving the driver's selected variant and stock-file match.
+Parent source-preflight passed:
+- Commit: ec920c46761529041b7a1f0b605451278ed1b291
+- Run: https://github.com/Santhu195/jidu6j11-openwrt/actions/runs/46184927160
+- Result: success; no firmware or kernel compilation was run.
 
-Build requirement: source-preflight must pass on this marker commit before compilation.
+Board-data status:
+- Keep both current JIDU BDF payloads unchanged.
+- QCN9074 installed MD5: 5de740d2e334ffc3e6e693db74cd8fb3.
+- Device-tree PCI OF node variant: JIDU6611.
+- The 0x6d byte following board-name strings is ath11k-bdencoder four-byte alignment padding (PADDING_MAGIC), not an 'm' suffix.
+- Both BDF files match the intended JIDU identifiers; no renaming or calibration replacement is requested.
+
+Build requirement: the new marker commit must pass exact-SHA source-preflight before the six-SKU image build is allowed to start.
