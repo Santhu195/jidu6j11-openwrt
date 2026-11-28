@@ -111,7 +111,14 @@ require_text "$DPTX" "void ath11k_dp_tx_free_pending" "pending TX skb cleanup im
 require_text "$DPH" "struct page_pool *page_pool;" "dedicated RX page pool"
 require_text "$DPRX" "page_pool_dev_alloc_frag" "RX page-pool fragment allocator"
 require_text "$DPRX" "page_pool_create(&pp_params)" "per-radio RX page-pool creation"
-require_text "$DPH" "struct sk_buff **bufs;" "RX buffer lookup table"
+require_text "$DPH" "void **bufs;" "RX buffer-entry lookup table"
+require_text "$DPRX" "ath11k_dp_rx_buf_lookup_ent" "lazy RX buffer-entry lookup"
+require_text "$DPRX" "ath11k_dp_rx_ent_skb" "lazy skb conversion for RX buffers"
+require_text "$DPRX" "ath11k_dp_rx_buf_build" "RX skb construction from a page-pool buffer"
+if grep -Fq "struct sk_buff **bufs;" "$DPH"; then
+  echo "::error::Ath11k preflight: obsolete skb-pointer RX buffer table survived page-pool patch 9924"
+  exit 1
+fi
 require_text "$DPH" "u32 *free_ids;" "RX buffer free-ID stack"
 require_text "$DPRX" "rx_ring->refill_deficit" "RX refill deficit retention"
 require_text "$DPRX" "min_t(int, req_entries + rx_ring->refill_deficit" "retry of previously unallocated RX refill buffers"

@@ -57,33 +57,6 @@ mostly on the cache misses of each segment's skb. The bridge still
 forwards the frame; if the entry moves meanwhile, only the form changes.
 
 Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
---- a/drivers/net/wireless/ath/ath11k/core.h
-+++ b/drivers/net/wireless/ath/ath11k/core.h
-@@ -939,6 +939,11 @@ struct ath11k_soc_dp_stats {
- 	 */
- 	u32 rx_hash_set;
- 	u32 rx_hash_zero;
-+	/* Runs of received TCP segments merged into one frame, and their
-+	 * segments
-+	 */
-+	u32 rx_merge_aggs;
-+	u32 rx_merge_segs;
- 	/* TCP batches the TCL segments, their segments, and batches that
- 	 * were segmented in software instead
- 	 */
---- a/drivers/net/wireless/ath/ath11k/debugfs.c
-+++ b/drivers/net/wireless/ath/ath11k/debugfs.c
-@@ -725,6 +725,10 @@ static ssize_t ath11k_debugfs_dump_soc_d
- 			 soc_stats->rx_hash_set, soc_stats->rx_hash_zero);
- 
- 	len += scnprintf(buf + len, size - len,
-+			 "Received TCP runs merged into one frame: %u, their segments: %u\n",
-+			 soc_stats->rx_merge_aggs, soc_stats->rx_merge_segs);
-+
-+	len += scnprintf(buf + len, size - len,
- 			 "TCP batches segmented by the TCL: %d, their segments: %d, segmented in software: %d, frames with fragments sent as scatter-gather: %d\n",
- 			 atomic_read(&soc_stats->tx_tso_batch),
- 			 atomic_read(&soc_stats->tx_tso_seg),
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
 @@ -6,10 +6,13 @@
@@ -111,7 +84,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  
  	rx_status = IEEE80211_SKB_RXCB(msdu);
  	*rx_status = *status;
-@@ -2963,6 +2967,468 @@ free_out:
+@@ -2963,6 +2967,466 @@ free_out:
  	return ret;
  }
  
@@ -357,8 +330,6 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +	/* complete before the run is let go: it reads g->head */
 +	if (g->segs > 1) {
 +		ath11k_dp_rx_merge_complete(g);
-+		ar->ab->soc_stats.rx_merge_aggs++;
-+		ar->ab->soc_stats.rx_merge_segs += g->segs;
 +	}
 +	g->head = NULL;
 +
