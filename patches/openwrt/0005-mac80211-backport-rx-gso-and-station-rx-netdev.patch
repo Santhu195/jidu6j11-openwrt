@@ -1,0 +1,216 @@
+From 4f3dd6b5b0e6d8a7c6d5e4f3a2b1908172635445 Mon Sep 17 00:00:00 2001
+From: OpenWrt JIDU integration <noreply@example.com>
+Date: Sun, 29 Nov 2026 02:50:00 +0530
+Subject: [PATCH] mac80211: add dependencies for ath11k RX segment merge
+
+The ath11k REO-reap TCP merge patch uses ieee80211_sta_rx_netdev() and
+hands mac80211 a TCP GSO frame representing multiple received MSDUs.
+Backport the paired mac80211 support: count the represented TCP segments
+in station/netdev RX statistics and preserve protocol/network-header
+metadata for internally forwarded GSO frames; expose the actual RX netdev
+selected by fast-RX under RCU.
+
+Keep these companion changes in subsys/ so they apply before the custom
+ath11k driver patch directory. The source-preflight and dedicated
+mac80211-regular compile gate must validate them before a full image build.
+
+---
+diff --git a/package/kernel/mac80211/patches/subsys/515-wifi-mac80211-count-segments-of-received-tcp-gso-frames.patch b/package/kernel/mac80211/patches/subsys/515-wifi-mac80211-count-segments-of-received-tcp-gso-frames.patch
+new file mode 100644
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/515-wifi-mac80211-count-segments-of-received-tcp-gso-frames.patch
+@@ -0,0 +1,125 @@
++From: Julius Bairaktaris <julius@bairaktaris.de>
++Date: Mon, 23 Nov 2026 08:50:19 -0500
++Subject: [PATCH] wifi: mac80211: count segments of received TCP GSO frames
++
++Count a driver-merged TCP GSO frame as the original number of received
++segments in station and netdev statistics. Preserve the original Ethernet
++protocol and network-header position when internally forwarding a GSO
++frame, so subsequent segmentation can identify its IP protocol.
++
++This is the mac80211 companion required by the ath11k REO-reap TCP merge
++patch. Keep the accounting and forwarding semantics paired with that
++driver feature.
++---
++ net/mac80211/rx.c | 61 +++++++++++++++++++++++++++++++++++++++++------
++ 1 file changed, 54 insertions(+), 7 deletions(-)
++
++diff --git a/net/mac80211/rx.c b/net/mac80211/rx.c
++index 905fd70491ce..fd7dbd4b0611 100644
++--- a/net/mac80211/rx.c
+++++ b/net/mac80211/rx.c
++@@ -19,6 +19,7 @@
++ #include <linux/export.h>
++ #include <linux/kcov.h>
++ #include <linux/bitops.h>
+++#include <linux/tcp.h>
++ #include <kunit/visibility.h>
++ #include <net/mac80211.h>
++ #include <net/ieee80211_radiotap.h>
++@@ -4915,6 +4916,33 @@ void ieee80211_check_fast_rx_iface(struct ieee80211_sub_if_data *sdata)
++ 	__ieee80211_check_fast_rx_iface(sdata);
++ }
++ 
+++/*
+++ * The frames a received 802.3 frame stands for: one, or the segments of a TCP
+++ * GSO frame that the driver merged from consecutive frames of a stream, each
+++ * of which carried the headers the merged one has. @extra is set to the bytes
+++ * of those headers the merged frame no longer carries.
+++ */
+++static unsigned int ieee80211_rx_8023_segs(struct sk_buff *skb,
+++					   unsigned int *extra)
+++{
+++	unsigned int segs, hdrlen;
+++
+++	*extra = 0;
+++	if (!skb_is_gso(skb) || !skb_is_gso_tcp(skb) ||
+++	    !skb_transport_header_was_set(skb))
+++		return 1;
+++
+++	hdrlen = skb_transport_offset(skb) + sizeof(struct tcphdr);
+++	if (skb_headlen(skb) < hdrlen)
+++		return 1;
+++
+++	segs = max_t(unsigned int, skb_shinfo(skb)->gso_segs, 1);
+++	hdrlen += tcp_hdrlen(skb) - sizeof(struct tcphdr);
+++	*extra = (segs - 1) * hdrlen;
+++
+++	return segs;
+++}
+++
++ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++ 			      struct ieee80211_fast_rx *fast_rx,
++ 			      int orig_len)
++@@ -4925,6 +4953,8 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++ 	struct sk_buff *skb = rx->skb;
++ 	void *sa = skb->data + ETH_ALEN;
++ 	void *da = skb->data;
+++	struct pcpu_sw_netstats *tstats;
+++	unsigned int segs, extra;
++ 
++ 	if (WARN_ON_ONCE(!link_sta)) {
++ 		dev_kfree_skb(rx->skb);
++@@ -4964,12 +4994,17 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++ 	stats->last_rx = jiffies;
++ 	stats->last_rate = sta_stats_encode_rate(status);
++ 
++-	stats->fragments++;
++-	stats->packets++;
+++	segs = ieee80211_rx_8023_segs(skb, &extra);
+++	stats->fragments += segs;
+++	stats->packets += segs;
++ 
++ 	skb->dev = fast_rx->dev;
++-	dev_sw_netstats_rx_add(fast_rx->dev, skb->len);
+++	tstats = this_cpu_ptr(fast_rx->dev->tstats);
+++	u64_stats_update_begin(&tstats->syncp);
+++	u64_stats_add(&tstats->rx_packets, segs);
+++	u64_stats_add(&tstats->rx_bytes, skb->len + extra);
+++	u64_stats_update_end(&tstats->syncp);
++ 
++ 	/* The seqno index has the same property as needed
++ 	 * for the rx_msdu field, i.e. it is IEEE80211_NUM_TIDS
++@@ -4977,8 +5012,8 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++ 	 * frame, so count MSDUs.
++ 	 */
++ 	u64_stats_update_begin(&stats->syncp);
++-	u64_stats_inc(&stats->msdu[rx->seqno_idx]);
++-	u64_stats_add(&stats->bytes, orig_len);
+++	u64_stats_add(&stats->msdu[rx->seqno_idx], segs);
+++	u64_stats_add(&stats->bytes, orig_len + extra);
++ 	u64_stats_update_end(&stats->syncp);
++ 
++ 	if (fast_rx->internal_forward) {
++@@ -4998,9 +5033,21 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++ 			 * reclassifying the frame (see cfg80211_classify8021d).
++ 			 */
++ 			xmit_skb->priority += 256;
++-			xmit_skb->protocol = htons(ETH_P_802_3);
++-			skb_reset_network_header(xmit_skb);
++ 			skb_reset_mac_header(xmit_skb);
+++			/*
+++			 * A GSO frame is cut into its segments on the way
+++			 * out, which needs the protocol and network header
+++			 * it was merged with: with ETH_P_802_3 and the
+++			 * network header on the MAC header, the segmentation
+++			 * finds no IP header.
+++			 */
+++			if (skb_is_gso(xmit_skb)) {
+++				xmit_skb->protocol = eth_hdr(xmit_skb)->h_proto;
+++				skb_set_network_header(xmit_skb, ETH_HLEN);
+++			} else {
+++				xmit_skb->protocol = htons(ETH_P_802_3);
+++				skb_reset_network_header(xmit_skb);
+++			}
++ 			dev_queue_xmit(xmit_skb);
++ 		}
+
+diff --git a/package/kernel/mac80211/patches/subsys/516-wifi-mac80211-expose-station-rx-netdev.patch b/package/kernel/mac80211/patches/subsys/516-wifi-mac80211-expose-station-rx-netdev.patch
+new file mode 100644
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/516-wifi-mac80211-expose-station-rx-netdev.patch
+@@ -0,0 +1,63 @@
++From: Julius Bairaktaris <julius@bairaktaris.de>
++Date: Mon, 23 Nov 2026 08:50:20 -0500
++Subject: [PATCH] wifi: mac80211: expose the RX netdev of an 802.3 station
++
++Expose the netdev selected by mac80211 fast-RX for a station's decapsulated
++802.3 frames. ath11k's REO-reap GRO-like merge must inspect the real RX
++netdev (including AP-VLAN selection) under RCU to respect its GRO/XDP and
++GSO settings.
++
++This API is the matching mac80211 dependency of the ath11k RX merge patch.
++---
++ include/net/mac80211.h | 17 +++++++++++++++++
++ net/mac80211/rx.c      |  9 +++++++++
++ 2 files changed, 26 insertions(+)
++
++diff --git a/include/net/mac80211.h b/include/net/mac80211.h
++index 76ff86ff9974..3c6784ad62c7 100644
++--- a/include/net/mac80211.h
+++++ b/include/net/mac80211.h
++@@ -5472,6 +5472,23 @@ void ieee80211_rx_napi(struct ieee80211_hw *hw,
++ 		       struct ieee80211_link_sta *link_sta,
++ 		       struct sk_buff *skb, struct napi_struct *napi);
++ 
+++/**
+++ * ieee80211_sta_rx_netdev - the netdev the 802.3 frames of a station reach
+++ * @sta: the station
+++ *
+++ * A frame the driver hands over with %RX_FLAG_8023 for @sta enters the stack
+++ * on this netdev: the station's AP_VLAN interface if it is on one, else the
+++ * interface of its vif. A driver that prepares such frames for the receive
+++ * path of the netdev, as merging them the way its GRO would, reads the
+++ * netdev's settings from it.
+++ *
+++ * Must be called under RCU; the netdev may be used until the read side
+++ * critical section ends.
+++ *
+++ * Return: the netdev, or %NULL while frames of @sta take no 802.3 path.
+++ */
+++struct net_device *ieee80211_sta_rx_netdev(struct ieee80211_sta *sta);
+++
++ /**
++  * ieee80211_rx - receive frame
++  *
++diff --git a/net/mac80211/rx.c b/net/mac80211/rx.c
++index fd7dbd4b0611..397f5fc71a1b 100644
++--- a/net/mac80211/rx.c
+++++ b/net/mac80211/rx.c
++@@ -5310,6 +5310,15 @@ static bool ieee80211_prepare_and_rx_handle(struct ieee80211_rx_data *rx,
++ 	return true;
++ }
++ 
+++struct net_device *ieee80211_sta_rx_netdev(struct ieee80211_sta *pubsta)
+++{
+++	struct sta_info *sta = container_of(pubsta, struct sta_info, sta);
+++	struct ieee80211_fast_rx *fast_rx = rcu_dereference(sta->fast_rx);
+++
+++	return fast_rx ? fast_rx->dev : NULL;
+++}
+++EXPORT_SYMBOL(ieee80211_sta_rx_netdev);
+++
++ static void __ieee80211_rx_handle_8023(struct ieee80211_hw *hw,
++ 				       struct ieee80211_link_sta *link_pubsta,
++ 				       struct sk_buff *skb,
