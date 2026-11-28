@@ -111,14 +111,35 @@ require_text "$DPTX" "void ath11k_dp_tx_free_pending" "pending TX skb cleanup im
 require_text "$DPH" "struct page_pool *page_pool;" "dedicated RX page pool"
 require_text "$DPRX" "page_pool_dev_alloc_frag" "RX page-pool fragment allocator"
 require_text "$DPRX" "page_pool_create(&pp_params)" "per-radio RX page-pool creation"
-require_text "$DPH" "void **bufs;" "RX buffer-entry lookup table"
 require_text "$DPRX" "ath11k_dp_rx_buf_lookup_ent" "lazy RX buffer-entry lookup"
 require_text "$DPRX" "ath11k_dp_rx_ent_skb" "lazy skb conversion for RX buffers"
 require_text "$DPRX" "ath11k_dp_rx_buf_build" "RX skb construction from a page-pool buffer"
-if grep -Fq "struct sk_buff **bufs;" "$DPH"; then
-  echo "::error::Ath11k preflight: obsolete skb-pointer RX buffer table survived page-pool patch 9924"
-  exit 1
-fi
+
+# 999z06 intentionally keeps an skb-pointer table for TX in struct dp_tx_ring.
+# 999z20 changes only the RX ring table, so inspect that structure rather than
+# globally rejecting the still-valid TX declaration in dp.h.
+python3 - "$DPH" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8", errors="replace")
+match = re.search(r"(?ms)^[ \\t]*struct dp_rxdma_ring\\s*\\{(.*?)^[ \\t]*\\};", source)
+if not match:
+    print(f"::error::Ath11k preflight: could not locate struct dp_rxdma_ring in {path}")
+    raise SystemExit(1)
+
+body = match.group(1)
+if not re.search(r"(?m)^[ \\t]*void\\s*\\*\\s*\\*bufs\\s*;", body):
+    print(f"::error::Ath11k preflight: RX ring must use void **bufs after page-pool patch 9924 in {path}")
+    raise SystemExit(1)
+if re.search(r"(?m)^[ \\t]*struct\\s+sk_buff\\s*\\*\\s*\\*bufs\\s*;", body):
+    print(f"::error::Ath11k preflight: obsolete skb-pointer RX buffer table remains in struct dp_rxdma_ring in {path}")
+    raise SystemExit(1)
+
+print("::notice::RX buffer table is void ** in struct dp_rxdma_ring; skb-pointer TX table remains permitted")
+PY
 require_text "$DPH" "u32 *free_ids;" "RX buffer free-ID stack"
 require_text "$DPRX" "rx_ring->refill_deficit" "RX refill deficit retention"
 require_text "$DPRX" "min_t(int, req_entries + rx_ring->refill_deficit" "retry of previously unallocated RX refill buffers"
