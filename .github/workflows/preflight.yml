@@ -17,6 +17,7 @@ on:
       - experiment/jidu6j11-remote-streaming-wan-shaping
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
+      - experiment/jidu6j11-regulatory-bdf-audit
     paths:
       # Every input copied into or used to prepare the OpenWrt tree.
       - "bdf/**"
@@ -125,6 +126,19 @@ jobs:
             fi
             echo "Verified byte-identical staged BDF: $bdf"
           done
+
+      - name: Verify exact JIDU board variants with the official decoder (no compilation)
+        working-directory: openwrt
+        run: |
+          decoder="$RUNNER_TEMP/ath11k-bdencoder"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/qualcomm/qca-swiss-army-knife/52c32927aeef054b9aec78501c2386868c2956a3/tools/scripts/ath11k/ath11k-bdencoder" \
+            --output "$decoder"
+          python3 "$decoder" --help >/dev/null
+          bash ../scripts/verify-jidu-bdf-variants.sh \
+            "$decoder" \
+            ../bdf/board-jiorouter_ax6000-jidu6j11.ipq9574 \
+            ../bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
 
       - name: Validate ath11k patch files and prepare mac80211/backports
         working-directory: openwrt
