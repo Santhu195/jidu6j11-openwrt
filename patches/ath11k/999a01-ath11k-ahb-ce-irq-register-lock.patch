@@ -14,9 +14,9 @@ Initialize the lock before the AHB IRQs can be enabled.
 Tested-on: IPQ8074 hw2.0 AHB
 Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
 ---
- drivers/net/wireless/ath/ath11k/ahb.c | 13 +++++++++++++
+ drivers/net/wireless/ath/ath11k/ahb.c | 9 +++++++++
  drivers/net/wireless/ath/ath11k/ahb.h | 2 ++
- 2 files changed, 15 insertions(+)
+ 2 files changed, 11 insertions(+)
 
 --- a/drivers/net/wireless/ath/ath11k/ahb.c
 +++ b/drivers/net/wireless/ath/ath11k/ahb.c
@@ -35,7 +35,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  	if (ce_attr->src_nentries)
  		ath11k_ahb_setbit32(ab, ce_id, ie1_reg_addr);
  
-@@ -290,4 +294,5 @@ static void ath11k_ahb_ce_irq_enable(struct ath11k_base *ab, u16 ce_id)
+@@ -290,5 +294,6 @@ static void ath11k_ahb_ce_irq_enable(struct ath11k_base *ab, u16 ce_id)
  		ath11k_ahb_setbit32(ab, ce_id + CE_HOST_IE_3_SHIFT,
  				    ie3_reg_addr);
  	}
@@ -58,7 +58,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  	if (ce_attr->src_nentries)
  		ath11k_ahb_clearbit32(ab, ce_id, ie1_reg_addr);
  
-@@ -311,5 +319,6 @@ static void ath11k_ahb_ce_irq_disable(struct ath11k_base *ab, u16 ce_id)
+@@ -311,6 +319,7 @@ static void ath11k_ahb_ce_irq_disable(struct ath11k_base *ab, u16 ce_id)
  		ath11k_ahb_clearbit32(ab, ce_id + CE_HOST_IE_3_SHIFT,
  				      ie3_reg_addr);
  	}
