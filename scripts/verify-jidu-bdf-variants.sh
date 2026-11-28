@@ -18,7 +18,7 @@ check_bdf() {
 
   python3 "$TOOL" --info "$file" > "$report"
 
-  count="$(grep -c '^BoardNames\\[' "$report" || true)"
+  count="$(grep -c '^BoardNames\[' "$report" || true)"
   if [ "$count" -ne 6 ]; then
     echo "::error::$label BDF must contain exactly six board entries; decoder found $count"
     cat "$report"
@@ -27,7 +27,7 @@ check_bdf() {
 
   for sku in 6111 6411 6611 6711 6811 6911; do
     local expected="bus=$bus,qmi-chip-id=0,qmi-board-id=255,variant=JIDU$sku"
-    if ! grep -Eq "^BoardNames\\[[0-9]+\\]: '$expected'$" "$report"; then
+    if ! grep -Eq "^BoardNames\[[0-9]+\]: '$expected'$" "$report"; then
       echo "::error::$label BDF is missing exact calibration identifier: $expected"
       cat "$report"
       exit 1
