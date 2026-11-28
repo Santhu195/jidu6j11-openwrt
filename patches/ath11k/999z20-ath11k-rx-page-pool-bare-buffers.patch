@@ -434,8 +434,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  {
  	struct ath11k_skb_rxcb *rxcb = ATH11K_SKB_RXCB(msdu);
  	u32 hash;
-@@ -2173,35 +2328,53 @@ static void ath11k_dp_rx_h_hash(struct a
- 	ar->ab->soc_stats.rx_hash_set++;
+@@ -2173,34 +2328,52 @@ static void ath11k_dp_rx_h_hash(struct a
  }
  
 -static void ath11k_dp_rx_h_csum_offload(struct ath11k *ar, struct sk_buff *msdu)
