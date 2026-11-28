@@ -139,6 +139,27 @@ jobs:
           bash ../scripts/verify-ath11k-patches.sh "$src"
           bash ../scripts/verify-ath11k-patch-application.sh "$src" "$PWD"
 
+      - name: Capture ath11k AHB CE patch context on failure
+        if: failure()
+        working-directory: openwrt
+        run: |
+          echo "===== PREPARED ATH11K AHB SOURCE ====="
+          src=$(find build_dir/target-* -type f -path '*/drivers/net/wireless/ath/ath11k/ahb.c' -print -quit)
+          if [ -n "$src" ]; then
+            grep -n -A55 -B8 'ath11k_ahb_ce_irq_enable' "$src" | head -120 || true
+            echo "===== AHB PROBE CONTEXT ====="
+            grep -n -A14 -B8 'spin_lock_init\|hif.ops = hif_ops' "$src" | tail -80 || true
+            echo "===== AHB HEADER CONTEXT ====="
+            hdr="${src%ahb.c}ahb.h"
+            sed -n '1,90p' "$hdr" 2>/dev/null || true
+            echo "===== REJECT FILES ====="
+            find "$(dirname "$src")" -name 'ahb.c.rej' -o -name 'ahb.h.rej' | while read -r rej; do
+              echo "--- $rej"; cat "$rej"
+            done
+          else
+            echo "No prepared ath11k/ahb.c found; patch preparation may have failed earlier."
+          fi
+
       - name: Prepare target kernel and run source checks (no kernel build)
         working-directory: openwrt
         run: |
