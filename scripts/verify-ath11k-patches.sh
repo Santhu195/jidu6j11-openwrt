@@ -115,8 +115,24 @@ require_text "$DPH" "void **bufs;" "RX buffer-entry lookup table"
 require_text "$DPRX" "ath11k_dp_rx_buf_lookup_ent" "lazy RX buffer-entry lookup"
 require_text "$DPRX" "ath11k_dp_rx_ent_skb" "lazy skb conversion for RX buffers"
 require_text "$DPRX" "ath11k_dp_rx_buf_build" "RX skb construction from a page-pool buffer"
-if grep -Fq "struct sk_buff **bufs;" "$DPH"; then
-  echo "::error::Ath11k preflight: obsolete skb-pointer RX buffer table survived page-pool patch 9924"
+# Check the buffer-table member in dp_rxdma_ring specifically. Other ath11k
+# structures may legitimately retain struct sk_buff **bufs; and must not trip
+# this page-pool assertion.
+rxdma_struct="$(awk '
+  /^[[:space:]]*struct dp_rxdma_ring[[:space:]]*\\{/ { inside = 1 }
+  inside { print }
+  inside && /^[[:space:]]*};/ { exit }
+' "$DPH")"
+if [ -z "$rxdma_struct" ]; then
+  echo "::error::Ath11k preflight: struct dp_rxdma_ring was not found in $DPH"
+  exit 1
+fi
+if ! grep -Eq '^[[:space:]]*void[[:space:]]*\\*[[:space:]]*bufs[[:space:]]*;' <<<"$rxdma_struct"; then
+  echo "::error::Ath11k preflight: dp_rxdma_ring is missing its void-pointer RX buffer table"
+  exit 1
+fi
+if grep -Eq '^[[:space:]]*struct[[:space:]]+sk_buff[[:space:]]*\\*\\*[[:space:]]*bufs[[:space:]]*;' <<<"$rxdma_struct"; then
+  echo "::error::Ath11k preflight: obsolete skb-pointer RX buffer table remains in dp_rxdma_ring"
   exit 1
 fi
 require_text "$DPH" "u32 *free_ids;" "RX buffer free-ID stack"
