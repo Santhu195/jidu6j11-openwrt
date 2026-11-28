@@ -76,7 +76,7 @@ Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
  	ab->fw_mode = ATH11K_FIRMWARE_MODE_NORMAL;
 --- a/drivers/net/wireless/ath/ath11k/ahb.h
 +++ b/drivers/net/wireless/ath/ath11k/ahb.h
-@@ -23,7 +23,8 @@ struct ath11k_base;
+@@ -23,6 +23,8 @@ struct ath11k_base;
  
  struct ath11k_ahb {
  	struct rproc *tgt_rproc;

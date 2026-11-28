@@ -141,8 +141,12 @@ jobs:
 
       - name: Capture ath11k AHB CE patch context on failure
         if: failure()
-        working-directory: openwrt
         run: |
+          if [ ! -d openwrt ]; then
+            echo "OpenWrt tree was not created; prepare.sh failed before checkout."
+            exit 0
+          fi
+          cd openwrt
           echo "===== PREPARED ATH11K AHB SOURCE ====="
           src=$(find build_dir/target-* -type f -path '*/drivers/net/wireless/ath/ath11k/ahb.c' -print -quit)
           if [ -n "$src" ]; then
