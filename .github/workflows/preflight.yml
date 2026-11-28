@@ -10,6 +10,7 @@ on:
       - experiment/jidu6j11-ahb-rss-rps-cake-mq-26177
       - experiment/jidu6j11-remote-streaming-wan-shaping
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
+      - experiment/jidu6j11-ath11k-recovery-v3-pagepool
     paths:
       # Every input copied into or used to prepare the OpenWrt tree.
       - "bdf/**"
