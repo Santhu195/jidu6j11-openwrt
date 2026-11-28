@@ -1,0 +1,60 @@
+From 8d1d0f8d4a8b3f0a9eec9c2a2d02e0e8f9c1b001 Mon Sep 17 00:00:00 2001
+From: OpenAI <noreply@openai.com>
+Date: Sun, 29 Nov 2026 00:00:00 +0000
+Subject: [PATCH] ath11k: log regulatory events and selected board data
+
+Add read-only diagnostics for the firmware regulatory event and the exact
+board-data entry/path selected by ath11k. This is intended to distinguish a
+country-event rejection from later VDEV-start failures, and to prove whether
+the JIDU6611 calibration variant was found in board-2.bin or the driver used
+a fallback entry or legacy board.bin.
+
+The patch does not alter regulatory handling, board-name matching, firmware
+selection, or channel rules. In particular, non-PASS regulatory status
+continues to follow the existing error path.
+
+Signed-off-by: OpenAI <noreply@openai.com>
+---
+ drivers/net/wireless/ath/ath11k/reg.c  | 12 ++++++++++++
+ drivers/net/wireless/ath/ath11k/core.c | 10 ++++++++++
+ 2 files changed, 22 insertions(+)
+
+--- a/drivers/net/wireless/ath/ath11k/reg.c
++++ b/drivers/net/wireless/ath/ath11k/reg.c
+@@ -885,1 +885,12 @@
+ 	ath11k_dbg(ab, ATH11K_DBG_WMI, "event reg handle chan list");
++
++	ath11k_info(ab,
++		    "reg event: status=%d alpha2=%.2s dfs=%u domain=0x%x "
++		    "country=%u phy=%u num_phy=%u phybitmap=0x%x "
++		    "rules2g=%u rules5g=%u\n",
++		    (int)reg_info->status_code, reg_info->alpha2,
++		    (unsigned int)reg_info->dfs_region,
++		    (unsigned int)reg_info->reg_dmn_pair,
++		    (unsigned int)reg_info->ctry_code,
++		    (unsigned int)reg_info->phy_id,
++		    (unsigned int)reg_info->num_phy,
++		    (unsigned int)reg_info->phybitmap,
++		    (unsigned int)reg_info->num_2ghz_reg_rules,
++		    (unsigned int)reg_info->num_5ghz_reg_rules);
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -1729,5 +1729,8 @@
+ 		ret = -ENODATA;
+ 		goto err;
+ 	}
+ 
++	ath11k_info(ab, "BDF lookup: matched board='%s' file='%s' data_len=%zu\n",
++		    boardname, filepath, bd->len);
++
+ 	return 0;
+@@ -1773,3 +1776,5 @@
+ 		ath11k_err(ab, "failed to create board name: %d", ret);
+ 		goto exit;
+ 	}
++
++	ath11k_info(ab, "BDF lookup: primary board-2 name='%s'\n", boardname);
+@@ -1825,1 +1830,2 @@
+ 	ret = ath11k_core_fetch_board_data_api_1(ab, bd, ATH11K_DEFAULT_BOARD_FILE);
++	ath11k_info(ab, "BDF lookup: legacy board.bin result=%d data_len=%zu\n", ret, bd->len);
+ 	if (ret) {
