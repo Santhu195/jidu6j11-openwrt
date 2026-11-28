@@ -1,6 +1,7 @@
-Validated source-preflight run: 46136894336 (success)
-Validated source commit: 64905452b9b824a1b0dac0280c7d5c8cee9c06f8
-OpenWrt: 77c14c5a0a0c21684feff750d0618d24f1393978
-Device profiles: JIDU6111, JIDU6411, JIDU6611, JIDU6711, JIDU6811, JIDU6911
-QoS packages: qosmate and luci-app-qosmate v1.9.0 (local LuCI package release 2)
-Build requirement: wait for source-preflight to pass on this marker commit before compiling.
+Recovery pagepool branch build requested 2026-11-29.
+
+This marker requests exactly one six-SKU firmware build, but only after source-preflight succeeds for this exact commit. The build workflow must verify the exact branch head and reject duplicate builds.
+
+Board-data status: current repository BDF files match firmware_qca-wireless PR #193 byte-for-byte. Both files currently contain JIDU<model>m variants; do not rename variants or replace calibration payloads without proving the driver's selected variant and stock-file match.
+
+Build requirement: source-preflight must pass on this marker commit before compilation.
