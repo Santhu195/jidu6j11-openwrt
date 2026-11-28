@@ -127,7 +127,7 @@ if [ -z "$rxdma_struct" ]; then
   echo "::error::Ath11k preflight: struct dp_rxdma_ring was not found in $DPH"
   exit 1
 fi
-if ! grep -Eq '^[[:space:]]*void[[:space:]]*\*[[:space:]]*bufs[[:space:]]*;' <<<"$rxdma_struct"; then
+if ! grep -Eq '^[[:space:]]*void[[:space:]]*\*\*[[:space:]]*bufs[[:space:]]*;' <<<"$rxdma_struct"; then
   echo "::error::Ath11k preflight: dp_rxdma_ring is missing its void-pointer RX buffer table"
   exit 1
 fi
