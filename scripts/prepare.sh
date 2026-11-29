@@ -159,13 +159,35 @@ import sys
 
 path = Path(sys.argv[1])
 data = path.read_text()
-old = """@@ -61,6 +61,7 @@ struct br_ip_list {
+
+# Replace the complete old if_bridge.h diff section, not just its first
+# few lines. The original hunk also carried context for BR_DEFAULT_AGEING_TIME;
+# leaving that tail behind makes the rewritten hunk malformed and causes both
+# new enum/macro hunks to be rejected by patch(1).
+file_header = "--- a/include/linux/if_bridge.h\n+++ b/include/linux/if_bridge.h\n"
+next_file = "--- a/net/bridge/br_forward.c\n"
+if data.count(file_header) != 1 or data.count(next_file) != 1:
+    raise SystemExit("Expected exactly one if_bridge.h patch section; refusing an unsafe rewrite")
+
+start = data.index(file_header) + len(file_header)
+end = data.index(next_file, start)
+old_hunk = data[start:end]
+expected_old_hunk = """@@ -61,6 +61,7 @@ struct br_ip_list {
  #define BR_PORT_LOCKED\t\tBIT(21)
  #define BR_PORT_MAB\t\tBIT(22)
  #define BR_NEIGH_VLAN_SUPPRESS\tBIT(23)
 +#define BR_BPDU_FILTER\t\tBIT(24)
+ 
+ #define BR_DEFAULT_AGEING_TIME\t(300 * HZ)
+ 
 """
-new = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
+if old_hunk != expected_old_hunk:
+    raise SystemExit(
+        "Unexpected legacy if_bridge.h hunk; refusing an unsafe rewrite: "
+        + repr(old_hunk)
+    )
+
+new_hunks = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
  \tBR_PORT_LOCKED_BIT,
  \tBR_PORT_MAB_BIT,
  \tBR_NEIGH_VLAN_SUPPRESS_BIT,
@@ -179,11 +201,17 @@ new = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
  #define BR_NEIGH_FORWARD_GRAT\tBIT(BR_NEIGH_FORWARD_GRAT_BIT)
 +#define BR_BPDU_FILTER\t\tBIT(BR_BPDU_FILTER_BIT)
 """
-if data.count(old) != 1:
-    raise SystemExit("Expected exactly one legacy BPDU flag hunk; refusing an unsafe rewrite")
-data = data.replace(old, new, 1)
+data = data[:start] + new_hunks + data[end:]
+
+if data.count("@@ -61,5 +61,6 @@ enum bridge_flags_bit {") != 1:
+    raise SystemExit("Rewritten BPDU enum hunk is missing or duplicated")
+if data.count("@@ -89,4 +90,5 @@") != 1:
+    raise SystemExit("Rewritten BPDU mask hunk is missing or duplicated")
+if "BIT(24)" in data or "struct br_ip_list {" in data[start:end + len(next_file)]:
+    raise SystemExit("Legacy BPDU flag declaration remains after rewrite")
+
 path.write_text(data)
-PY
+PYPY
 echo "::notice::Rebased BPDU-filter flag declaration onto Linux 6.18.65 bridge_flags_bit enum"
 
 echo "::endgroup::"
