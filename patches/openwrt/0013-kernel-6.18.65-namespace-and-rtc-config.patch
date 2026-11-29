@@ -1,15 +1,10 @@
 diff --git a/package/kernel/mac80211/patches/build/150-sysfs-backport.patch b/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
 --- a/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
 +++ b/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
-@@ -4,7 +4,7 @@
-  #define WIPHY_PM_OPS NULL
-  #endif
- 
+@@ -7,2 +7,2 @@
 -+#if LINUX_VERSION_IS_GEQ(7,0,0)
 ++#if LINUX_VERSION_IS_GEQ(6,18,65)
-  static const struct ns_common *wiphy_namespace(const struct device *d)
-  {
- 	struct wiphy *wiphy = container_of(d, struct wiphy, dev);
+ static const struct ns_common *wiphy_namespace(const struct device *d)
 diff --git a/target/linux/generic/config-6.18 b/target/linux/generic/config-6.18
 --- a/target/linux/generic/config-6.18
 +++ b/target/linux/generic/config-6.18
