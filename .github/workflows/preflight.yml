@@ -106,14 +106,6 @@ jobs:
           OPENWRT_COMMIT: ${{ steps.upstream.outputs.sha }}
         run: bash scripts/prepare.sh
 
-      - name: Verify firmware-persistent QoSmate classification source
-        working-directory: openwrt
-        run: bash ../scripts/verify-qosmate-classification.sh package/qosmate/etc/qosmate.sh
-
-      - name: Download source archives (no compilation)
-        working-directory: openwrt
-        run: make download -j8
-
       - name: Prepare libiwinfo and verify pinned IPQ9574 device ID (no compilation)
         working-directory: openwrt
         run: |
@@ -159,7 +151,6 @@ jobs:
       - name: Validate ath11k patch files and prepare mac80211/backports
         working-directory: openwrt
         run: |
-          python3 ../scripts/verify-patch-series.py ../patches/ath11k
           make package/kernel/mac80211/prepare V=s
           src=$(find build_dir/target-* -type d -path '*/mac80211-regular/backports-7.2' -print -quit)
           if [ -z "$src" ]; then

@@ -37,3 +37,19 @@ prepared backports code contains the `ns_common` callback.
 Source preflight and a full six-SKU firmware build must pass before any image
 is treated as flash-ready. Runtime performance benefits require separate
 A/B measurements; package and patch inclusion is not proof of a latency gain.
+
+
+## Integrated branch CI check ownership
+
+For `experiment/jidu6j11-integrated-6.18.65`, source-only checks are owned by
+`.github/workflows/preflight.yml` and must pass for the exact commit SHA before
+the firmware workflow proceeds. The firmware workflow therefore does not repeat
+the same iwinfo, ath11k/mac80211, netifd, EDMA, CAKE, or integrated-backport
+source checks. It retains the targeted mac80211 compile gate and the full image
+build. The preflight also relies on `scripts/prepare.sh` for QoSmate
+classification verification and ath11k patch-series linting, so those checks
+are not invoked a second time as standalone workflow steps.
+
+The broad `make download` step was removed from source-preflight: the focused
+package and kernel `prepare` targets download what their validations need, and
+the firmware job performs its own source download using its restored cache.

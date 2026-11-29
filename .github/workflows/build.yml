@@ -66,7 +66,7 @@ jobs:
           # The pagepool experiment may build only after source-preflight has
           # passed for this exact commit. The build workflow is intentionally
           # triggered by a separate marker commit; this gate prevents a race.
-          if [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-remote-streaming-ath11k-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-ath11k-recovery-v3-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-kernel-6.18.65" ] || [ "$GITHUB_REF_NAME" = "fix/mac80211-ns-common-linux-6.18" ]; then
+          if [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-remote-streaming-ath11k-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-ath11k-recovery-v3-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-kernel-6.18.65" ] || [ "$GITHUB_REF_NAME" = "fix/mac80211-ns-common-linux-6.18" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-integrated-6.18.65" ]; then
             echo "Waiting for source-preflight on exact SHA $GITHUB_SHA"
             passed=false
             for attempt in $(seq 1 240); do
@@ -223,79 +223,9 @@ jobs:
       working-directory: openwrt
       run: make download -j8
 
-    - name: Validate kernel and ath11k sources (no compilation)
-      working-directory: openwrt
-      run: |
-        # Source downloads have already completed above; prepare source packages
-        # without compiling kernel or driver objects.
-        make package/network/utils/iwinfo/prepare V=s
-        iwinfo_src=$(find build_dir/target-* -type f -path '*/libiwinfo-*/devices.txt' -print -quit)
-        if [ -z "$iwinfo_src" ] || ! grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_src"; then
-          echo "::error::Prepared libiwinfo source is missing the pinned IPQ9574 device identifier"
-          exit 1
-        fi
-
-        python3 ../scripts/verify-patch-series.py ../patches/ath11k
-        make package/kernel/mac80211/prepare V=s
-
-        src=$(find build_dir/target-* -type d -path '*/mac80211-regular/backports-7.2' -print -quit)
-        if [ -z "$src" ]; then
-          echo "::error::Prepared mac80211 backports source directory was not found"
-          exit 1
-        fi
-
-        # The ath11k retry/statistics backport changes the mac80211 package
-        # revision; assert the bump before compilation so stale kmod packages
-        # cannot be produced from the patched source.
-        if ! grep -Fq 'PKG_RELEASE:=22' package/kernel/mac80211/Makefile; then
-          echo "::error::mac80211 PKG_RELEASE must be 22 for the integrated ath11k patches"
-          exit 1
-        fi
-
-        # Verify the patched driver source and its mac80211 scheduling dependency.
-        bash ../scripts/verify-ath11k-patches.sh "$src"
-        bash ../scripts/verify-ath11k-patch-application.sh "$src" "$PWD"
-
-        # Verify that netifd discovers the EDMA ethernet-dma child and steers
-        # only RX descriptor IRQs (not TX completion or RX fill IRQs).
-        bash ../scripts/verify-netifd-packet-steering.sh \
-          package/network/config/netifd/files/usr/libexec/network/packet-steering.uc \
-          package/network/config/netifd/files/etc/hotplug.d/net/20-packet-steering \
-          package/network/config/netifd/Makefile
-
-        # Apply the target kernel patch series without compiling the kernel,
-        # then verify the EDMA completion-ring queue-wakeup fix is present.
-        make target/linux/prepare V=s
-        edma_tx=$(find build_dir/target-* -type f \
-          -path '*/drivers/net/ethernet/qualcomm/ppe/edma_tx.c' -print -quit)
-        if [ -z "$edma_tx" ]; then
-          echo "::error::Prepared Qualcomm EDMA TX source was not found"
-          exit 1
-        fi
-        bash ../scripts/verify-edma-tx-queue-wake.sh "$edma_tx"
-
-        edma=$(find build_dir/target-* -type f \
-          -path '*/drivers/net/ethernet/qualcomm/ppe/edma.c' -print -quit)
-        if [ -z "$edma" ]; then
-          echo "::error::Prepared Qualcomm EDMA source was not found"
-          exit 1
-        fi
-        # Verify RX ring IRQ distribution and cleanup. TX completion IRQ
-        # placement remains unchanged until device-level benchmarks justify it.
-        bash ../scripts/verify-edma-rx-irq-affinity.sh "$edma"
-        bash ../scripts/verify-edma-napi.sh "$(dirname "$edma")"
-
-        cake_src=$(find build_dir/target-* -type f \
-          -path '*/net/sched/sch_cake.c' -print -quit)
-        if [ -z "$cake_src" ]; then
-          echo "::error::Prepared sch_cake.c source was not found"
-          exit 1
-        fi
-        bash ../scripts/verify-cake-patches.sh "$cake_src"
-        bash ../scripts/verify-integrated-backports.sh ..
-
-        echo "::notice::Pre-build patch validation passed; no compilation performed"
-
+    # Source-preparation checks run once in the exact-SHA preflight workflow above.
+    # This build starts only after that preflight succeeds; keep the targeted
+    # mac80211 compile gate below because it is a real compile, not a source check.
     - name: Preflight only the failing wireless package
       id: package_preflight
       working-directory: openwrt
