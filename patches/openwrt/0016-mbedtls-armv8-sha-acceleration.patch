@@ -1,0 +1,122 @@
+diff --git a/package/libs/mbedtls/Config.in b/package/libs/mbedtls/Config.in
+index 98c1343ac651b6..f3015dc7f0a936 100644
+--- a/package/libs/mbedtls/Config.in
++++ b/package/libs/mbedtls/Config.in
+@@ -234,4 +234,14 @@ config MBEDTLS_SSL_RENEGOTIATION
+ 	depends on MBEDTLS_SSL_PROTO_TLS1_2
+ 	default n
+ 
++config MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_IF_PRESENT
++	bool "MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_IF_PRESENT"
++	depends on aarch64
++	default y
++
++config MBEDTLS_SHA512_USE_A64_CRYPTO_IF_PRESENT
++	bool "MBEDTLS_SHA512_USE_A64_CRYPTO_IF_PRESENT"
++	depends on aarch64
++	default y
++
+ endif
+diff --git a/package/libs/mbedtls/Makefile b/package/libs/mbedtls/Makefile
+index 9b6602f1ef9b23..cdc09c61b86cf1 100644
+--- a/package/libs/mbedtls/Makefile
++++ b/package/libs/mbedtls/Makefile
+@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=mbedtls
+ PKG_VERSION:=3.6.8
+-PKG_RELEASE:=2
++PKG_RELEASE:=3
+ PKG_BUILD_FLAGS:=no-mips16 gc-sections no-lto
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.bz2
+@@ -72,6 +72,8 @@ MBEDTLS_BUILD_OPTS= \
+   CONFIG_MBEDTLS_PLATFORM_C \
+   CONFIG_MBEDTLS_SELF_TEST \
+   CONFIG_MBEDTLS_SSL_RENEGOTIATION \
++  CONFIG_MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_IF_PRESENT \
++  CONFIG_MBEDTLS_SHA512_USE_A64_CRYPTO_IF_PRESENT \
+   CONFIG_MBEDTLS_THREADING_C \
+   CONFIG_MBEDTLS_THREADING_PTHREAD \
+   CONFIG_MBEDTLS_VERSION_C \
+diff --git a/package/libs/mbedtls/patches/103-sha256-keep-the-target-CPU-when-enabling-the-crypto-extensions.patch b/package/libs/mbedtls/patches/103-sha256-keep-the-target-CPU-when-enabling-the-crypto-extensions.patch
+new file mode 100644
+index 00000000000000..0c7a198a703010
+--- /dev/null
++++ b/package/libs/mbedtls/patches/103-sha256-keep-the-target-CPU-when-enabling-the-crypto-extensions.patch
+@@ -0,0 +1,35 @@
++From 758380db7af1086b2d27d60f0fc9ac270eecfb10 Mon Sep 17 00:00:00 2001
++From: Julius Bairaktaris <julius@bairaktaris.de>
++Date: Sat, 3 Oct 2026 23:51:30 +0200
++Subject: [PATCH] sha256: keep the target CPU when enabling the crypto
++ extensions
++
++On AArch64, "arch=armv8-a+crypto" replaces the -mcpu/-march of the
++build with plain Armv8.0-A. For -mcpu=cortex-a53 this drops CRC, and GCC
++then refuses to inline always_inline functions compiled for the full
++target, such as a fortified memset():
++
++  error: inlining failed in call to 'always_inline' 'memset':
++  target specific option mismatch
++
++Use "+crypto" on AArch64, as aesce.c does, which adds the extension to
++the build target. Keep "arch=armv8-a+crypto" for AArch32.
++
++Link: https://github.com/Mbed-TLS/mbedtls/pull/10986
++Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
++---
++--- a/library/sha256.c
+++++ b/library/sha256.c
++@@ -102,7 +102,11 @@
++ #          error "A more recent GCC is required for MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_*"
++ #        else
++ #          pragma GCC push_options
++-#          pragma GCC target ("arch=armv8-a+crypto")
+++#          if defined(MBEDTLS_ARCH_IS_ARM64)
+++#            pragma GCC target ("+crypto")
+++#          else
+++#            pragma GCC target ("arch=armv8-a+crypto")
+++#          endif
++ #          define MBEDTLS_POP_TARGET_PRAGMA
++ #        endif
++ #      else
+diff --git a/package/libs/mbedtls/patches/104-sha512-keep-the-target-CPU-when-enabling-the-SHA-3-extensions.patch b/package/libs/mbedtls/patches/104-sha512-keep-the-target-CPU-when-enabling-the-SHA-3-extensions.patch
+new file mode 100644
+index 00000000000000..afa71653241cdc
+--- /dev/null
++++ b/package/libs/mbedtls/patches/104-sha512-keep-the-target-CPU-when-enabling-the-SHA-3-extensions.patch
+@@ -0,0 +1,34 @@
++From 4d193a10f4ecdc96fba8923cba206d616c756c20 Mon Sep 17 00:00:00 2001
++From: Julius Bairaktaris <julius@bairaktaris.de>
++Date: Tue, 6 Oct 2026 00:03:48 +0200
++Subject: [PATCH] sha512: keep the target CPU when enabling the SHA-3
++ extensions
++
++On AArch64, "arch=armv8.2-a+sha3" replaces the -mcpu/-march of the
++build with plain Armv8.2-A. For a CPU with more extensions, such as
++-mcpu=cortex-a76, GCC then refuses to inline always_inline functions
++compiled for the full target, such as a fortified memset().
++
++Use "+sha3" with GCC 13 or later, which adds the extension to the build
++target. Before GCC 13, the SHA-512 intrinsics are themselves compiled for
++Armv8.2-A, so keep "arch=armv8.2-a+sha3" there.
++
++Link: https://github.com/Mbed-TLS/mbedtls/pull/10986
++Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
++---
++--- a/library/sha512.c
+++++ b/library/sha512.c
++@@ -91,7 +91,12 @@
++ #          error "A more recent GCC is required for MBEDTLS_SHA512_USE_A64_CRYPTO_*"
++ #        else
++ #          pragma GCC push_options
++-#          pragma GCC target ("arch=armv8.2-a+sha3")
+++/* Before GCC 13, the SHA-512 intrinsics require Armv8.2-A. */
+++#          if __GNUC__ < 13
+++#            pragma GCC target ("arch=armv8.2-a+sha3")
+++#          else
+++#            pragma GCC target ("+sha3")
+++#          endif
++ #          define MBEDTLS_POP_TARGET_PRAGMA
++ #        endif
++ #      else

@@ -80,6 +80,25 @@ if ! grep -qx 'LINUX_VERSION-6.18 = .65' "$KERNEL_VERSION_FILE" ||
 fi
 echo "::notice::Linux 6.18.65 source version and SHA256 verified"
 
+if ! grep -Fqx '# CONFIG_RTC_HCTOSYS_TIME32_LIMIT is not set' target/linux/generic/config-6.18; then
+  echo "::error::Explicit RTC_HCTOSYS_TIME32_LIMIT disabled setting is missing"
+  exit 1
+fi
+DHCP_GRO_PATCH="target/linux/generic/hack-6.18/601-net-udp-keep-DHCP-out-of-GRO.patch"
+if [ ! -s "$DHCP_GRO_PATCH" ] ||
+   ! grep -Fq 'uh->dest == htons(67) || uh->dest == htons(68)' "$DHCP_GRO_PATCH"; then
+  echo "::error::DHCP UDP-GRO exclusion patch is missing or malformed"
+  exit 1
+fi
+MBEDTLS_MAKEFILE="package/libs/mbedtls/Makefile"
+if ! grep -Fqx 'PKG_VERSION:=3.6.8' "$MBEDTLS_MAKEFILE" ||
+   ! grep -Fqx 'PKG_RELEASE:=3' "$MBEDTLS_MAKEFILE" ||
+   ! grep -Fq 'CONFIG_MBEDTLS_SHA256_USE_ARMV8_A_CRYPTO_IF_PRESENT' "$MBEDTLS_MAKEFILE" ||
+   ! grep -Fq 'CONFIG_MBEDTLS_SHA512_USE_A64_CRYPTO_IF_PRESENT' "$MBEDTLS_MAKEFILE"; then
+  echo "::error::Pinned mbedTLS 3.6.8 ARMv8 SHA acceleration integration is incomplete"
+  exit 1
+fi
+
 # Linux stable v6.18.65 already contains the functional changes from these two
 # OpenWrt backports. Re-applying them rejects every hunk against the newer
 # stable source. Keep the distinct SMB signing and TCP netns-reference
@@ -263,21 +282,18 @@ for p in "$ROOT"/patches/ath11k/*.patch; do
 done
 echo "::endgroup::"
 
-echo "::group::Copy mac80211 subsystem compatibility patches"
-mac80211_subsys_patches=( "$ROOT"/patches/mac80211/subsys/*.patch )
-if [ "${#mac80211_subsys_patches[@]}" -eq 0 ]; then
-  echo "::error::No mac80211 subsystem compatibility patches found"
+echo "::group::Validate Linux 6.18.65 mac80211 namespace compatibility"
+MAC80211_SYSFS_BACKPORT="package/kernel/mac80211/patches/build/150-sysfs-backport.patch"
+if [ ! -s "$MAC80211_SYSFS_BACKPORT" ] ||
+   ! grep -Fqx '+#if LINUX_VERSION_IS_GEQ(6,18,65)' "$MAC80211_SYSFS_BACKPORT"; then
+  echo "::error::The upstream mac80211 sysfs backport must select ns_common for Linux 6.18.65"
   exit 1
 fi
-mkdir -p package/kernel/mac80211/patches/subsys
-for p in "${mac80211_subsys_patches[@]}"; do
-  dest="package/kernel/mac80211/patches/subsys/$(basename "$p")"
-  if [ -e "$dest" ]; then
-    echo "::error::Custom mac80211 subsystem patch collides with upstream file: $dest"
-    exit 1
-  fi
-  cp -v "$p" package/kernel/mac80211/patches/subsys/
-done
+if compgen -G "$ROOT/patches/mac80211/subsys/*.patch" >/dev/null; then
+  echo "::error::A custom subsystem namespace patch would duplicate upstream 150-sysfs-backport"
+  exit 1
+fi
+echo "::notice::Using upstream 150-sysfs-backport namespace guard; no duplicate custom patch"
 echo "::endgroup::"
 
 echo "::group::Apply pinned iwinfo patches"
@@ -333,7 +349,8 @@ fi
 for expected in \
   'PKG_VERSION:=1.0.0' \
   'PKG_HASH:=fb7b67a40bcd81063cf0f7fbc5c27cd5ae71cc6434a4b5342885ebb3e51586d6' \
-  'FRONTEND_HASH:=70537426c7438ccce1f0997843676042bd01a7fa09cd5cd1a464bcb9e65152c5'; do
+  'FRONTEND_HASH:=70537426c7438ccce1f0997843676042bd01a7fa09cd5cd1a464bcb9e65152c5' \
+  'PKG_RELEASE:=2'; do
   if ! grep -Fqx "$expected" "$ADGUARDHOME_MAKEFILE"; then
     echo "::error::AdGuard Home 1.0.0 package pin/checksum mismatch: $expected"
     exit 1
@@ -349,8 +366,10 @@ if [ ! -s "$TAILSCALE_MAKEFILE" ] || [ ! -s "$TAILSCALE_CONF" ] || [ ! -s "$TAIL
   echo "::error::Tailscale package, config, or init integration is missing"
   exit 1
 fi
-if ! grep -Fqx 'PKG_VERSION:=1.104.6' "$TAILSCALE_MAKEFILE"; then
-  echo "::error::Tailscale package version is not the expected 1.104.6"
+if ! grep -Fqx 'PKG_VERSION:=1.104.6' "$TAILSCALE_MAKEFILE" ||
+   ! grep -Fqx 'PKG_RELEASE:=2' "$TAILSCALE_MAKEFILE" ||
+   ! grep -Fqx 'PKG_HASH:=a6ea0771776ab9d3b93147cc221ad02f1b75073ce34380bb29d58b7df9863f44' "$TAILSCALE_MAKEFILE"; then
+  echo "::error::Tailscale must retain 1.104.6 and its exact original source checksum (package release 2)"
   exit 1
 fi
 # OpenWrt's stock UCI config indents options with a tab; accept any normal
@@ -359,10 +378,23 @@ if ! grep -Eq "^[[:space:]]*option[[:space:]]+fw_mode[[:space:]]+'nftables'[[:sp
   echo "::error::Tailscale config does not default to nftables firewall mode"
   exit 1
 fi
-if ! grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TAILSCALE_INIT"; then
-  echo "::error::Tailscale init script does not pass fw_mode to tailscaled"
+if ! grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TAILSCALE_INIT" ||
+   ! grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$TAILSCALE_INIT" ||
+   ! grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$TAILSCALE_INIT" ||
+   ! grep -Fq 'service_stopped() {' "$TAILSCALE_INIT" ||
+   grep -Fq 'stop_service() {' "$TAILSCALE_INIT"; then
+  echo "::error::Tailscale upgrade-safe init lifecycle fix or nftables mode validation failed"
   exit 1
 fi
+
+for patch in \
+  feeds/packages/net/adguardhome/patches/100-dnsforward-release-lock-before-network-io.patch \
+  feeds/packages/net/adguardhome/patches/101-filtering-remove-forced-free-os-memory.patch; do
+  if [ ! -s "$patch" ]; then
+    echo "::error::AdGuard Home 1.0.0 source backport is missing: $patch"
+    exit 1
+  fi
+done
 
 # Never add a rootfs overlay for /etc/config/firewall: a static image copy
 # would replace the router's administrator-managed Tailscale zone/forwardings
@@ -376,8 +408,16 @@ adguardhome_version="$(sed -n 's/^PKG_VERSION:=//p' "$ADGUARDHOME_MAKEFILE" | he
 tailscale_version="$(sed -n 's/^PKG_VERSION:=//p' "$TAILSCALE_MAKEFILE" | head -n1)"
 cat >> "$ROOT/build-info.env" <<EOF
 ADGUARDHOME_VERSION=$adguardhome_version
+ADGUARDHOME_DNS_LOCK_FIX=AdGuardTeam/AdGuardHome#8612
+ADGUARDHOME_FILTER_RELOAD_FIX=AdGuardTeam/AdGuardHome#8590
 TAILSCALE_VERSION=$tailscale_version
+TAILSCALE_UPGRADE_LIFECYCLE_FIX=openwrt/packages#30728
+KERNEL_DHCP_UDP_GRO_FIX=openwrt/openwrt#26492
+MBEDTLS_ARMV8_SHA_ACCELERATION=openwrt/openwrt#25579
+KERNEL_NAMESPACE_RTC_RECONCILIATION=openwrt/openwrt#26893
+QOSMATE_PR38_FQ_PIE=retained
 QOSMATE_BACKEND_VERSION=1.9.0
+QOSMATE_LUCI_VERSION=1.9.0
 QOSMATE_LUCI_VERSION=1.9.0
 EOF
 echo "::notice::AdGuard Home $adguardhome_version, Tailscale $tailscale_version (nftables mode), and QoSmate v1.9.0 package pins verified"

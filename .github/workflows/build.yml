@@ -10,6 +10,7 @@ on:
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
       - experiment/jidu6j11-kernel-6.18.65
       - fix/mac80211-ns-common-linux-6.18
+      - experiment/jidu6j11-integrated-6.18.65
     # Workflow-only maintenance commits must not start an expensive image build.
     paths-ignore:
       - ".github/workflows/build.yml"
@@ -291,6 +292,7 @@ jobs:
           exit 1
         fi
         bash ../scripts/verify-cake-patches.sh "$cake_src"
+        bash ../scripts/verify-integrated-backports.sh ..
 
         echo "::notice::Pre-build patch validation passed; no compilation performed"
 

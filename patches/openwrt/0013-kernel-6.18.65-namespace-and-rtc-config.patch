@@ -1,0 +1,25 @@
+diff --git a/package/kernel/mac80211/patches/build/150-sysfs-backport.patch b/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
+index 877040f6eae264..e1d4bc16dee727 100644
+--- a/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
++++ b/package/kernel/mac80211/patches/build/150-sysfs-backport.patch
+@@ -4,7 +4,7 @@
+  #define WIPHY_PM_OPS NULL
+  #endif
+  
+-+#if LINUX_VERSION_IS_GEQ(7,0,0)
+++#if LINUX_VERSION_IS_GEQ(6,18,65)
+  static const struct ns_common *wiphy_namespace(const struct device *d)
+  {
+  	struct wiphy *wiphy = container_of(d, struct wiphy, dev);
+diff --git a/target/linux/generic/config-6.18 b/target/linux/generic/config-6.18
+index 4550816ff2a609..356192582d3b05 100644
+--- a/target/linux/generic/config-6.18
++++ b/target/linux/generic/config-6.18
+@@ -5735,6 +5735,7 @@ CONFIG_RTC_DRV_CMOS=y
+ # CONFIG_RTC_DRV_ZYNQMP is not set
+ CONFIG_RTC_HCTOSYS=y
+ CONFIG_RTC_HCTOSYS_DEVICE="rtc0"
++# CONFIG_RTC_HCTOSYS_TIME32_LIMIT is not set
+ CONFIG_RTC_INTF_DEV=y
+ # CONFIG_RTC_INTF_DEV_UIE_EMUL is not set
+ CONFIG_RTC_INTF_PROC=y

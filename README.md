@@ -107,3 +107,31 @@ Problems with these builds (packages, patches, the workflow) belong in this repo
 Thanks to [@Sandiep](https://github.com/Sandiep) for his initial work and contributions on this project.
 
 Built on [OpenWrt](https://openwrt.org/) and the work of everyone behind its ath11k, qualcommbe and iwinfo code. Patches here keep the licenses of the files they modify, mostly GPL-2.0.
+
+
+## Consolidated Linux 6.18.65 experiment
+
+The single branch `experiment/jidu6j11-integrated-6.18.65` is based on
+`fix/mac80211-ns-common-linux-6.18`. It preserves the tested JIDU6611
+device support, ath11k/EDMA changes, CAKE-MQ work, QoSmate v1.9.0, and its
+existing PR #38-derived optional FQ-PIE integration.
+
+Preserved package pins:
+- AdGuard Home 1.0.0, with unchanged source and frontend SHA256 values.
+- Tailscale 1.104.6, with unchanged source SHA256 value.
+- QoSmate backend and LuCI frontend remain pinned to v1.9.0.
+
+Selective additions:
+- Tailscale upgrade-safe init lifecycle from openwrt/packages#30728.
+- AdGuard Home DNS lock-scope fix #8612 and filter reload memory fix #8590,
+  backported to the pinned 1.0.0 source.
+- DHCP UDP GRO exclusion from openwrt/openwrt#26492.
+- Armv8 SHA acceleration for the pinned mbedTLS 3.6.8 package from #25579.
+- The RTC config line and Linux 6.18.65 mac80211 namespace guard from #26893.
+  The duplicate custom namespace patch is removed; the upstream
+  150-sysfs-backport guard is the only implementation.
+
+PR #26668 is deferred. The available JIDU6611 diagnostics showed no dedicated
+threaded NAPI workers, so its netifd placement changes are not included
+without hardware evidence. See `docs/pr-integration-audit.md` for the
+integration rationale and validation gates.

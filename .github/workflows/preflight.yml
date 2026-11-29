@@ -19,6 +19,7 @@ on:
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
       - experiment/jidu6j11-kernel-6.18.65
       - fix/mac80211-ns-common-linux-6.18
+      - experiment/jidu6j11-integrated-6.18.65
       - experiment/qosmate-diffserv8-kernel-6.18.65
       - experiment/qosmate-persistent-router-classification
     paths:
@@ -273,6 +274,7 @@ jobs:
             package/network/config/netifd/Makefile
 
           grep -Fq 'PKG_RELEASE:=22' package/kernel/mac80211/Makefile
+          bash ../scripts/verify-integrated-backports.sh ..
           echo "::notice::All source preflight checks passed. No firmware or kernel compilation was run."
 
       - name: Capture kernel patch rejects on failure
