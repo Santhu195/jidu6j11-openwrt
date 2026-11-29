@@ -12,12 +12,12 @@ require() {
 }
 
 require include/linux/if_bridge.h 'BR_BPDU_FILTER_BIT,' "internal bridge flag bit"
-require include/linux/if_bridge.h '#define BR_BPDU_FILTER' "internal bridge flag mask"
 require include/uapi/linux/if_link.h 'IFLA_BRPORT_BPDU_FILTER,' "netlink UAPI attribute"
-require net/bridge/br_forward.c 'BR_BPDU_FILTER' "BPDU multicast flooding filter"
-require net/bridge/br_input.c 'BR_BPDU_FILTER' "BPDU receive filter"
-require net/bridge/br_stp_bpdu.c 'BR_BPDU_FILTER' "STP BPDU transmit/receive filter"
-require net/bridge/br_sysfs_if.c 'brport_attr_bpdu_filter' "bridge-port sysfs attribute"
-require net/bridge/br_netlink.c 'IFLA_BRPORT_BPDU_FILTER' "bridge netlink get/set support"
+require net/bridge/br_forward.c 'BIT(BR_BPDU_FILTER_BIT)' "BPDU multicast flooding filter"
+require net/bridge/br_input.c 'BIT(BR_BPDU_FILTER_BIT)' "BPDU receive filter"
+require net/bridge/br_stp_bpdu.c 'BIT(BR_BPDU_FILTER_BIT)' "STP BPDU transmit/receive filter"
+require net/bridge/br_sysfs_if.c 'BRPORT_ATTR_FLAG(bpdu_filter, BIT(BR_BPDU_FILTER_BIT))' "bridge-port sysfs attribute"
+require net/bridge/br_netlink.c 'BIT(BR_BPDU_FILTER_BIT)' "bridge netlink get/set support"
+require net/core/rtnetlink.c 'BIT(BR_BPDU_FILTER_BIT)' "rtnetlink bridge-port flag export"
 
-echo "::notice::Per-port BPDU filter API, sysfs and datapath hooks verified"
+echo "::notice::Per-port BPDU filter API, sysfs, rtnetlink and datapath hooks verified"

@@ -190,25 +190,25 @@ if old_hunk != expected_old_hunk:
 new_hunks = """@@ -65,1 +65,2 @@
 +\tBR_BPDU_FILTER_BIT,
  };
-@@ -89,4 +90,5 @@
- #define BR_PORT_LOCKED\t\tBIT(BR_PORT_LOCKED_BIT)
- #define BR_PORT_MAB\t\tBIT(BR_PORT_MAB_BIT)
- #define BR_NEIGH_VLAN_SUPPRESS\tBIT(BR_NEIGH_VLAN_SUPPRESS_BIT)
- #define BR_NEIGH_FORWARD_GRAT\tBIT(BR_NEIGH_FORWARD_GRAT_BIT)
-+#define BR_BPDU_FILTER\t\tBIT(BR_BPDU_FILTER_BIT)
 """
 data = data[:start] + new_hunks + data[end:]
 
+# The bit is represented directly from the enum at each use site. This avoids
+# a second header hunk and, unlike the old fixed BIT(24), follows the 6.18.65
+# enum's actual position after BR_NEIGH_FORWARD_GRAT_BIT.
+import re
+data, use_count = re.subn(r"\\bBR_BPDU_FILTER\\b", "BIT(BR_BPDU_FILTER_BIT)", data)
+if use_count != 9:
+    raise SystemExit(f"Expected 9 BPDU flag use sites to rewrite, found {use_count}")
+
 if data.count("@@ -65,1 +65,2 @@") != 1:
     raise SystemExit("Rewritten BPDU enum insertion hunk is missing or duplicated")
-if data.count("@@ -89,4 +90,5 @@") != 1:
-    raise SystemExit("Rewritten BPDU mask hunk is missing or duplicated")
 if "BIT(24)" in data or "struct br_ip_list {" in data[start:end + len(next_file)]:
     raise SystemExit("Legacy BPDU flag declaration remains after rewrite")
 
 path.write_text(data)
 PY
-echo "::notice::Rebased BPDU filter onto the 6.18.65 enum using a brace-anchored insertion and a separate flag mask hunk"
+echo "::notice::Rebased BPDU filter onto the 6.18.65 enum and rewrote all 9 call sites to use its BIT mask"
 
 echo "::endgroup::"
 
