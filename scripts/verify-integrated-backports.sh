@@ -3,10 +3,16 @@ set -Eeuo pipefail
 
 # Run from the prepared OpenWrt source tree:
 #   bash ../scripts/verify-integrated-backports.sh ..
+#
+# This check must remain source-only. "make package/.../prepare" uses
+# OpenWrt's HOST_GZIP (libdeflate-gzip), which is built by the later host-tools
+# stage. Download the pinned archives and use the runner's system tar instead.
 
 ROOT="${1:-..}"
 ROOT="$(cd "$ROOT" && pwd)"
 FEED="$PWD/feeds/packages"
+VERIFY_TMP="$(mktemp -d "${TMPDIR:-/tmp}/jidu-backport-source.XXXXXX")"
+trap 'rm -rf "$VERIFY_TMP"' EXIT
 
 echo "===== Tailscale 1.104.6 upgrade lifecycle ====="
 TS_MK="$FEED/net/tailscale/Makefile"
@@ -20,25 +26,64 @@ grep -Fq 'service_stopped() {' "$TS_INIT"
 ! grep -Fq 'stop_service() {' "$TS_INIT"
 grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TS_INIT"
 
-echo "===== AdGuard Home 1.0.0 preserved version and hashes ====="
+echo "===== AdGuard Home 1.0.0 preserved version, hashes and source patches ====="
 AGH_MK="$FEED/net/adguardhome/Makefile"
 grep -Fqx 'PKG_VERSION:=1.0.0' "$AGH_MK"
 grep -Fqx 'PKG_RELEASE:=2' "$AGH_MK"
 grep -Fqx 'PKG_HASH:=fb7b67a40bcd81063cf0f7fbc5c27cd5ae71cc6434a4b5342885ebb3e51586d6' "$AGH_MK"
 grep -Fqx 'FRONTEND_HASH:=70537426c7438ccce1f0997843676042bd01a7fa09cd5cd1a464bcb9e65152c5' "$AGH_MK"
 test -s "$AGH_MK"
-make package/feeds/packages/adguardhome/prepare V=s
-AGH_DNS=$(find build_dir/target-* -type f -path '*/internal/dnsforward/dnsforward.go' -print -quit)
-AGH_FILTER=$(find build_dir/target-* -type f -path '*/internal/filtering/filtering.go' -print -quit)
+
+# "download" validates both the Go source and frontend hashes but does not
+# require the OpenWrt host-side libdeflate-gzip executable.
+make package/feeds/packages/adguardhome/download V=s
+AGH_ARCHIVE="$PWD/dl/adguardhome-1.0.0.tar.gz"
+test -s "$AGH_ARCHIVE"
+mkdir -p "$VERIFY_TMP/adguardhome"
+tar -xzf "$AGH_ARCHIVE" -C "$VERIFY_TMP/adguardhome"
+AGH_DNS="$(find "$VERIFY_TMP/adguardhome" -type f -path '*/internal/dnsforward/dnsforward.go' -print -quit)"
+AGH_FILTER="$(find "$VERIFY_TMP/adguardhome" -type f -path '*/internal/filtering/filtering.go' -print -quit)"
 test -n "$AGH_DNS" && test -n "$AGH_FILTER"
-bash "$ROOT/scripts/verify-adguardhome-backports.sh" "$AGH_DNS" "$AGH_FILTER"
+AGH_SRC="${AGH_DNS%/internal/dnsforward/dnsforward.go}"
+
+# Apply the exact patches copied into the pinned feed by prepare.sh, in the
+# same sorted order used by OpenWrt's package patch series.
+shopt -s nullglob
+agh_patches=("$FEED/net/adguardhome/patches/"*.patch)
+[ "${#agh_patches[@]}" -eq 2 ] || {
+  echo "::error::Expected the two pinned AdGuard Home source patches, found ${#agh_patches[@]}"
+  exit 1
+}
+for patch_file in "${agh_patches[@]}"; do
+  patch --batch --forward -p1 -d "$AGH_SRC" < "$patch_file"
+done
+bash "$ROOT/scripts/verify-adguardhome-backports.sh" \
+  "$AGH_SRC/internal/dnsforward/dnsforward.go" \
+  "$AGH_SRC/internal/filtering/filtering.go"
 
 echo "===== mbedTLS 3.6.8 ARMv8 acceleration ====="
-make package/libs/mbedtls/prepare V=s
-MBED_SHA256=$(find build_dir/target-* -type f -path '*/library/sha256.c' -print -quit)
-MBED_SHA512=$(find build_dir/target-* -type f -path '*/library/sha512.c' -print -quit)
+# As above, fetch and unpack the checked archive without invoking Build/Prepare.
+make package/libs/mbedtls/download V=s
+MBED_ARCHIVE="$PWD/dl/mbedtls-3.6.8.tar.bz2"
+test -s "$MBED_ARCHIVE"
+mkdir -p "$VERIFY_TMP/mbedtls"
+tar -xjf "$MBED_ARCHIVE" -C "$VERIFY_TMP/mbedtls"
+MBED_SHA256="$(find "$VERIFY_TMP/mbedtls" -type f -path '*/library/sha256.c' -print -quit)"
+MBED_SHA512="$(find "$VERIFY_TMP/mbedtls" -type f -path '*/library/sha512.c' -print -quit)"
 test -n "$MBED_SHA256" && test -n "$MBED_SHA512"
-bash "$ROOT/scripts/verify-mbedtls-armv8.sh" package/libs/mbedtls/Makefile package/libs/mbedtls/Config.in "$MBED_SHA256" "$MBED_SHA512"
+MBED_SRC="${MBED_SHA256%/library/sha256.c}"
+
+# Reproduce the package's normal patch series before checking source content.
+mbed_patches=(package/libs/mbedtls/patches/*.patch)
+for patch_file in "${mbed_patches[@]}"; do
+  [ -f "$patch_file" ] || continue
+  patch --batch --forward -p1 -d "$MBED_SRC" < "$patch_file"
+done
+bash "$ROOT/scripts/verify-mbedtls-armv8.sh" \
+  package/libs/mbedtls/Makefile \
+  package/libs/mbedtls/Config.in \
+  "$MBED_SRC/library/sha256.c" \
+  "$MBED_SRC/library/sha512.c"
 
 echo "===== DHCP UDP GRO and RTC configuration ====="
 DHCP_SRC=$(find build_dir/target-* -type f -path '*/net/ipv4/udp_offload.c' -print -quit)
@@ -62,4 +107,4 @@ grep -Fq 'qosmate-fq-pie' "$ROOT/config/extra-packages.txt"
 test -s "$ROOT/scripts/apply-qosmate-fq-pie.py"
 test -s "$ROOT/scripts/verify-qosmate-fq-pie.sh"
 
-echo "All consolidated backport source checks passed. No firmware compilation was performed by this script."
+echo "All consolidated backport source checks passed. No firmware, kernel, or OpenWrt host-tool compilation was performed by this script."
