@@ -120,8 +120,8 @@ if [ ! -s "$NETFILTER_BACKPORT" ]; then
   exit 1
 fi
 if ! grep -Fqx 'Subject: [PATCH] netfilter: flowtable: use the vlan id, not the full tci, in the tuple key' "$NETFILTER_BACKPORT" ||
-   ! grep -Fqx '+\ttuple->encap[i].id = skb_vlan_tag_get_id(skb);' "$NETFILTER_BACKPORT" ||
-   ! grep -Fqx '+\t\ttuple->encap[i].id = ntohs(veth->h_vlan_TCI) & VLAN_VID_MASK;' "$NETFILTER_BACKPORT"; then
+   ! grep -Fq 'tuple->encap[i].id = skb_vlan_tag_get_id(skb);' "$NETFILTER_BACKPORT" ||
+   ! grep -Fq 'tuple->encap[i].id = ntohs(veth->h_vlan_TCI) & VLAN_VID_MASK;' "$NETFILTER_BACKPORT"; then
   echo "::error::Unexpected content in netfilter VLAN-ID backport; refusing to skip it"
   exit 1
 fi
