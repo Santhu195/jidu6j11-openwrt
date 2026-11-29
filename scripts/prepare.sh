@@ -263,6 +263,23 @@ for p in "$ROOT"/patches/ath11k/*.patch; do
 done
 echo "::endgroup::"
 
+echo "::group::Copy mac80211 subsystem compatibility patches"
+mac80211_subsys_patches=( "$ROOT"/patches/mac80211/subsys/*.patch )
+if [ "${#mac80211_subsys_patches[@]}" -eq 0 ]; then
+  echo "::error::No mac80211 subsystem compatibility patches found"
+  exit 1
+fi
+mkdir -p package/kernel/mac80211/patches/subsys
+for p in "${mac80211_subsys_patches[@]}"; do
+  dest="package/kernel/mac80211/patches/subsys/$(basename "$p")"
+  if [ -e "$dest" ]; then
+    echo "::error::Custom mac80211 subsystem patch collides with upstream file: $dest"
+    exit 1
+  fi
+  cp -v "$p" package/kernel/mac80211/patches/subsys/
+done
+echo "::endgroup::"
+
 echo "::group::Apply pinned iwinfo patches"
 mkdir -p package/network/utils/iwinfo/patches
 iwinfo_patches=( "$ROOT"/patches/iwinfo/*.patch )
