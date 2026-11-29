@@ -187,11 +187,7 @@ if old_hunk != expected_old_hunk:
         + repr(old_hunk)
     )
 
-new_hunks = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
- \tBR_PORT_LOCKED_BIT,
- \tBR_PORT_MAB_BIT,
- \tBR_NEIGH_VLAN_SUPPRESS_BIT,
- \tBR_NEIGH_FORWARD_GRAT_BIT,
+new_hunks = """@@ -65,1 +65,2 @@
 +\tBR_BPDU_FILTER_BIT,
  };
 @@ -89,4 +90,5 @@
@@ -203,8 +199,8 @@ new_hunks = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
 """
 data = data[:start] + new_hunks + data[end:]
 
-if data.count("@@ -61,5 +61,6 @@ enum bridge_flags_bit {") != 1:
-    raise SystemExit("Rewritten BPDU enum hunk is missing or duplicated")
+if data.count("@@ -65,1 +65,2 @@") != 1:
+    raise SystemExit("Rewritten BPDU enum insertion hunk is missing or duplicated")
 if data.count("@@ -89,4 +90,5 @@") != 1:
     raise SystemExit("Rewritten BPDU mask hunk is missing or duplicated")
 if "BIT(24)" in data or "struct br_ip_list {" in data[start:end + len(next_file)]:
@@ -212,7 +208,7 @@ if "BIT(24)" in data or "struct br_ip_list {" in data[start:end + len(next_file)
 
 path.write_text(data)
 PY
-echo "::notice::Rewrote the complete BPDU bridge-header patch section for Linux 6.18.65"
+echo "::notice::Rebased BPDU filter onto the 6.18.65 enum using a brace-anchored insertion and a separate flag mask hunk"
 
 echo "::endgroup::"
 
