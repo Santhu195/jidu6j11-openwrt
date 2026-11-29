@@ -111,6 +111,23 @@ for patch in "${KSMBD_REDUNDANT_BACKPORTS[@]}"; do
   echo "::notice::Skipping $patch; its changes are already present in Linux 6.18.65"
 done
 
+# Linux stable v6.18.65 also contains OpenWrt's 706-04 VLAN-ID
+# flowtable fix (both hardware-accelerated and in-header VLAN parse paths).
+# Skip only after confirming this exact patch and its expected subject.
+NETFILTER_BACKPORT="target/linux/generic/backport-6.18/706-04-v7.3-netfilter-flowtable-use-the-vlan-id-not-the-full-tci.patch"
+if [ ! -s "$NETFILTER_BACKPORT" ]; then
+  echo "::error::Expected netfilter VLAN-ID backport is missing: $NETFILTER_BACKPORT"
+  exit 1
+fi
+if ! grep -Fqx 'Subject: [PATCH] netfilter: flowtable: use the vlan id, not the full tci, in the tuple key' "$NETFILTER_BACKPORT" ||
+   ! grep -Fqx '+\ttuple->encap[i].id = skb_vlan_tag_get_id(skb);' "$NETFILTER_BACKPORT" ||
+   ! grep -Fqx '+\t\ttuple->encap[i].id = ntohs(veth->h_vlan_TCI) & VLAN_VID_MASK;' "$NETFILTER_BACKPORT"; then
+  echo "::error::Unexpected content in netfilter VLAN-ID backport; refusing to skip it"
+  exit 1
+fi
+rm -- "$NETFILTER_BACKPORT"
+echo "::notice::Skipping 706-04; Linux 6.18.65 already masks VLAN PCP bits in both flowtable tuple parse paths"
+
 echo "::endgroup::"
 
 echo "::group::Copy custom BDFs"

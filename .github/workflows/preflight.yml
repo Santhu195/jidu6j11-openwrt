@@ -202,6 +202,14 @@ jobs:
           fi
           bash ../scripts/verify-ksmbd-backports.sh "$ksmbd_tcp" "$ksmbd_smb2"
 
+          flowtable_src=$(find build_dir/target-* -type f \
+            -path '*/net/netfilter/nf_flow_table_ip.c' -print -quit)
+          if [ -z "$flowtable_src" ]; then
+            echo "::error::Prepared netfilter flowtable IP source was not found"
+            exit 1
+          fi
+          bash ../scripts/verify-netfilter-flowtable-vlan.sh "$flowtable_src"
+
           edma_tx=$(find build_dir/target-* -type f \
             -path '*/drivers/net/ethernet/qualcomm/ppe/edma_tx.c' -print -quit)
           if [ -z "$edma_tx" ]; then
