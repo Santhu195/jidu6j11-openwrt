@@ -61,7 +61,7 @@ section "Short UDP capture across interfaces"
 if command -v tcpdump >/dev/null 2>&1; then
     echo "Capturing up to 120 UDP packets for at most 30 seconds."
     echo "Keep the game / Moonlight stream active during this sample."
-    tcpdump -ni any -vv -c 120 udp 2>&1 || true
+    timeout 30 tcpdump -ni any -vv -c 120 udp 2>&1 || true
 else
     echo "tcpdump is unavailable; run tcpdump -ni any -vv -c 120 udp manually."
 fi
