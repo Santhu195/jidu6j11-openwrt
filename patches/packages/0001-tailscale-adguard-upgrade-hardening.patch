@@ -39,14 +39,14 @@ diff --git a/net/tailscale/files/tailscale.init b/net/tailscale/files/tailscale.
    procd_set_param command /usr/sbin/tailscaled
 +  procd_set_param file /usr/sbin/tailscaled
  
-+@@ -47,6 +48,6 @@
+@@ -47,6 +48,6 @@
    procd_close_instance
  }
  
 -stop_service() {
 +service_stopped() {
-+  /usr/sbin/tailscaled --cleanup
-+}
+   /usr/sbin/tailscaled --cleanup
+ }
 diff --git a/net/adguardhome/patches/100-dnsforward-release-lock-before-network-io.patch b/net/adguardhome/patches/100-dnsforward-release-lock-before-network-io.patch
 new file mode 100644
 --- /dev/null
