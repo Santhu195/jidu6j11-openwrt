@@ -1,0 +1,153 @@
+#!/bin/sh
+# Explicit, reversible CAKE-MQ DiffServ8 test profile for QoSmate.
+# Manual only: this script never changes the production profile at boot.
+set -eu
+
+BACKUP=/etc/qosmate.d/qosmate-diffserv-profile.backup
+SERVICE=/etc/init.d/qosmate
+ACTION="${1:-status}"
+
+fail() { echo "ERROR: $*" >&2; exit 1; }
+get() { uci -q get "$1" 2>/dev/null || true; }
+
+need_root() {
+    [ "$(id -u)" -eq 0 ] || fail "run as root"
+    command -v uci >/dev/null 2>&1 || fail "uci not found"
+    command -v tc >/dev/null 2>&1 || fail "tc not found"
+    [ -x "$SERVICE" ] || fail "QoSmate service not executable"
+    [ "$(get qosmate.global.enabled)" = 1 ] || fail "QoSmate is not enabled"
+    [ "$(get qosmate.settings.ROOT_QDISC)" = cake ] || fail "ROOT_QDISC must be cake"
+    [ "$(get qosmate.cake.USE_MQ)" = 1 ] || fail "USE_MQ must be 1; this test is for CAKE-MQ"
+}
+
+wan_device() {
+    WAN="$(get qosmate.settings.WAN)"
+    [ -n "$WAN" ] || WAN=wan
+    IFB="ifb-$WAN"
+}
+
+verify_one() {
+    DEV="$1"
+    EXPECTED="$2"
+    LINE="$(tc -d qdisc show dev "$DEV" 2>/dev/null | sed -n '1p')"
+    echo "$LINE" | grep -q 'qdisc cake_mq' &&
+        echo "$LINE" | grep -Fq "$EXPECTED"
+}
+
+verify_pair() {
+    verify_one "$WAN" "$1" || return 1
+    verify_one "$IFB" "$2" || return 1
+}
+
+show_status() {
+    wan_device
+    echo "QoSmate DiffServ profile (read-only)"
+    echo "QoSmate enabled: $(get qosmate.global.enabled)"
+    echo "WAN: $WAN"
+    echo "CAKE-MQ: $(get qosmate.cake.USE_MQ)"
+    echo "Configured egress: $(get qosmate.cake.PRIORITY_QUEUE_EGRESS)"
+    echo "Configured ingress: $(get qosmate.cake.PRIORITY_QUEUE_INGRESS)"
+    echo "Saved production profile: $([ -s "$BACKUP" ] && echo yes || echo no)"
+    echo
+    echo "WAN root qdisc:"
+    tc -d qdisc show dev "$WAN" 2>&1 | sed -n '1p'
+    echo "IFB root qdisc:"
+    tc -d qdisc show dev "$IFB" 2>&1 | sed -n '1p'
+}
+
+read_backup() {
+    OLD_EGRESS=
+    OLD_INGRESS=
+    [ -s "$BACKUP" ] || fail "no saved profile at $BACKUP"
+    while IFS='=' read -r KEY VALUE; do
+        case "$KEY" in
+            egress) OLD_EGRESS="$VALUE" ;;
+            ingress) OLD_INGRESS="$VALUE" ;;
+            "") ;;
+            *) fail "invalid backup field: $KEY" ;;
+        esac
+    done < "$BACKUP"
+    case "$OLD_EGRESS" in diffserv4|diffserv8) ;; *) fail "invalid saved egress profile" ;; esac
+    case "$OLD_INGRESS" in diffserv4|diffserv8) ;; *) fail "invalid saved ingress profile" ;; esac
+}
+
+rollback_test() {
+    uci set "qosmate.cake.PRIORITY_QUEUE_EGRESS=$OLD_EGRESS"
+    uci set "qosmate.cake.PRIORITY_QUEUE_INGRESS=$OLD_INGRESS"
+    uci commit qosmate
+    "$SERVICE" restart || return 1
+    verify_pair "$OLD_EGRESS" "$OLD_INGRESS"
+}
+
+case "$ACTION" in
+    status)
+        need_root
+        show_status
+        ;;
+    test-diffserv8)
+        need_root
+        wan_device
+        EGRESS="$(get qosmate.cake.PRIORITY_QUEUE_EGRESS)"
+        INGRESS="$(get qosmate.cake.PRIORITY_QUEUE_INGRESS)"
+        case "$EGRESS" in diffserv4|diffserv8) ;; *) fail "unsupported egress profile: $EGRESS" ;; esac
+        case "$INGRESS" in diffserv4|diffserv8) ;; *) fail "unsupported ingress profile: $INGRESS" ;; esac
+
+        if [ -s "$BACKUP" ]; then
+            if [ "$EGRESS" = diffserv8 ] && [ "$INGRESS" = diffserv8 ]; then
+                echo "DiffServ8 is already selected; keeping the existing backup."
+                show_status
+                exit 0
+            fi
+            fail "a test backup already exists; run '$0 restore' before another test"
+        fi
+
+        [ "$EGRESS" = diffserv4 ] && [ "$INGRESS" = diffserv4 ] ||
+            fail "expected production DiffServ4 in both directions; found egress=$EGRESS ingress=$INGRESS"
+
+        umask 077
+        {
+            printf 'egress=%s\n' "$EGRESS"
+            printf 'ingress=%s\n' "$INGRESS"
+        } > "$BACKUP"
+
+        echo "Saved production profile: egress=$EGRESS ingress=$INGRESS"
+        uci set qosmate.cake.PRIORITY_QUEUE_EGRESS=diffserv8
+        uci set qosmate.cake.PRIORITY_QUEUE_INGRESS=diffserv8
+        uci commit qosmate
+
+        if ! "$SERVICE" restart || ! verify_pair diffserv8 diffserv8; then
+            echo "DiffServ8 did not apply or verify; restoring DiffServ4." >&2
+            if rollback_test; then
+                rm -f "$BACKUP"
+                fail "DiffServ8 test rolled back to the saved production profile"
+            fi
+            fail "apply failed and rollback could not be verified; backup retained at $BACKUP"
+        fi
+
+        echo "DiffServ8 test profile active on WAN and IFB."
+        echo "Rates, CAKE-MQ, autorate, NAT, isolation, ACK filter, DSCP washing,"
+        echo "conntrack mark rules, firewall rules, Tailscale and AdGuard were not changed."
+        echo "This selection persists across reboot until you run: $0 restore"
+        echo "Saved production profile: $BACKUP"
+        ;;
+    restore)
+        [ "$(id -u)" -eq 0 ] || fail "run as root"
+        [ "$(get qosmate.global.enabled)" = 1 ] ||
+            fail "QoSmate is disabled; refusing to restart or re-enable it"
+        read_backup
+        wan_device
+        echo "Restoring production profile: egress=$OLD_EGRESS ingress=$OLD_INGRESS"
+        uci set "qosmate.cake.PRIORITY_QUEUE_EGRESS=$OLD_EGRESS"
+        uci set "qosmate.cake.PRIORITY_QUEUE_INGRESS=$OLD_INGRESS"
+        uci commit qosmate
+        if ! "$SERVICE" restart || ! verify_pair "$OLD_EGRESS" "$OLD_INGRESS"; then
+            fail "restore/restart did not verify; backup retained at $BACKUP"
+        fi
+        rm -f "$BACKUP"
+        echo "Production profile restored and verified."
+        ;;
+    *)
+        echo "Usage: $0 [status|test-diffserv8|restore]" >&2
+        exit 2
+        ;;
+esac
