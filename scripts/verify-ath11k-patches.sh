@@ -59,24 +59,38 @@ done
 # const-void callback inside the #else fallback. Its presence is not an error:
 # on this 6.18.65 target the ns_common branch must be selected by the guard.
 python3 - "$WIPHY_SYSFS" <<'PY'
-import re
 import sys
 from pathlib import Path
 
 path = Path(sys.argv[1])
-source = path.read_text(encoding="utf-8", errors="replace")
-match = re.search(
-    r"(?ms)^#if[ \\t]+LINUX_VERSION_IS_GEQ\\(6,18,65\\)[ \\t]*\\n"
-    r"(?P<current>.*?)^#else[ \\t]*\\n"
-    r"(?P<legacy>.*?)^#endif(?:[ \\t].*)?$",
-    source,
-)
-if not match:
+lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+current = legacy = None
+
+for i, line in enumerate(lines):
+    if line.strip() != "#if LINUX_VERSION_IS_GEQ(6,18,65)":
+        continue
+    depth = 1
+    else_index = None
+    end_index = None
+    for j in range(i + 1, len(lines)):
+        directive = lines[j].strip()
+        if directive.startswith("#if "):
+            depth += 1
+        elif directive == "#endif":
+            depth -= 1
+            if depth == 0:
+                end_index = j
+                break
+        elif directive == "#else" and depth == 1:
+            else_index = j
+    if else_index is not None and end_index is not None and else_index < end_index:
+        current = "\n".join(lines[i + 1:else_index])
+        legacy = "\n".join(lines[else_index + 1:end_index])
+        break
+
+if current is None or legacy is None:
     print(f"::error::Ath11k preflight: expected 6.18.65 namespace compatibility #if/#else block in {path}")
     raise SystemExit(1)
-
-current = match.group("current")
-legacy = match.group("legacy")
 if "static const struct ns_common *wiphy_namespace(const struct device *d)" not in current:
     print(f"::error::Ath11k preflight: 6.18.65 branch does not declare ns_common wiphy_namespace in {path}")
     raise SystemExit(1)
