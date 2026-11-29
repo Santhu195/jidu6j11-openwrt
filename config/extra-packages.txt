@@ -51,6 +51,7 @@ kmod-sched-core
 kmod-sched-cake
 kmod-sched-ctinfo
 kmod-sched-red
+kmod-sched-fq-pie
 kmod-netem
 kmod-veth
 kmod-ifb

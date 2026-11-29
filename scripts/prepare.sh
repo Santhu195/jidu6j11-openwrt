@@ -462,12 +462,16 @@ if ! grep -Fq 'luci.qosmate_stats $(1)/usr/libexec/rpcd/' package/luci-app-qosma
   exit 1
 fi
 
+python3 "$ROOT/scripts/apply-qosmate-fq-pie.py" package/qosmate package/luci-app-qosmate
+QOSMATE_FQ_PIE_PATCH_SHA="$(sha256sum "$ROOT/scripts/apply-qosmate-fq-pie.py" | awk '{print $1}')"
+
 cat >> "$ROOT/build-info.env" <<EOF
 QOSMATE_BACKEND_SHA=$backend_sha
 QOSMATE_LUCI_SHA=$luci_sha
 QOSMATE_CLASSIFICATION_PATCH_SHA=$QOSMATE_CLASSIFICATION_PATCH_SHA
+QOSMATE_FQ_PIE_PATCH_SHA=$QOSMATE_FQ_PIE_PATCH_SHA
 EOF
-echo "::notice::QoSmate backend and LuCI frontend pinned to v1.9.0 ($backend_sha / $luci_sha)"
+echo "::notice::QoSmate v1.9.0 backend/LuCI pinned with optional FQ-PIE integration ($backend_sha / $luci_sha)"
 echo "::endgroup::"
 
 if [ -d "$ROOT/files" ]; then
@@ -505,6 +509,8 @@ for symbol in CONFIG_DEVEL CONFIG_CCACHE; do
     exit 1
   fi
 done
+
+bash "$ROOT/scripts/verify-qosmate-fq-pie.sh" package/qosmate package/luci-app-qosmate .config
 
 if [ -n "${EXPECTED_DEVICES:-}" ]; then
   n=$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET}_${SUBTARGET}_DEVICE_.*=y" .config || true)

@@ -69,6 +69,11 @@ jobs:
           grep -Fq 'rollback_test' files/usr/bin/qosmate-diffserv-profile
           grep -Fq 'timeout 30 tcpdump' files/usr/bin/jidu-game-flow-diag
           test -s patches/qosmate/0001-preserve-ct-marks-and-classify-router-output.patch
+          test -s docs/qosmate-fq-pie.md
+          test -s scripts/apply-qosmate-fq-pie.py
+          test -x scripts/verify-qosmate-fq-pie.sh
+          python3 -c "import ast; ast.parse(open('scripts/apply-qosmate-fq-pie.py').read())"
+          bash -n scripts/verify-qosmate-fq-pie.sh
           bash -n scripts/verify-qosmate-classification.sh
           echo "::notice::QoSmate DiffServ8 helper and QoSmate firmware patch inputs passed shell and safety checks"
 
