@@ -85,22 +85,22 @@ new file mode 100644
 + 
 + 	if (WARN_ON_ONCE(!link_sta)) {
 + 		dev_kfree_skb(rx->skb);
-+@@ -5080,5 +5116,14 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++@@ -5080,1 +5116,7 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
 ++	segs = ieee80211_rx_8023_segs(skb, &extra);
-+ 	stats = ieee80211_fast_rx_stats_update(fast_rx, link_sta, status,
-+ 					       orig_len);
 ++	if (segs > 1) {
 ++		stats->fragments += segs - 1;
 ++		stats->packets += segs - 1;
 ++	}
-+ 
+++
 + 	skb->dev = fast_rx->dev;
++@@ -5081,1 +5123,5 @@
 +-	dev_sw_netstats_rx_add(fast_rx->dev, skb->len);
 ++	tstats = this_cpu_ptr(fast_rx->dev->tstats);
 ++	u64_stats_update_begin(&tstats->syncp);
 ++	u64_stats_add(&tstats->rx_packets, segs);
 ++	u64_stats_add(&tstats->rx_bytes, skb->len + extra);
 ++	u64_stats_update_end(&tstats->syncp);
++
 +@@ -5102,3 +5146,4 @@
 + 	u64_stats_update_begin(&stats->syncp);
 +-	u64_stats_inc(&stats->msdu[rx->seqno_idx]);

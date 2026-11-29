@@ -147,6 +147,16 @@ jobs:
             exit 0
           fi
           cd openwrt
+          echo "===== MAC80211 RX PATCH REJECT ====="
+          mac_rej=$(find build_dir/target-* -type f -path '*/mac80211-regular/backports-7.2/net/mac80211/rx.c.rej' -print -quit 2>/dev/null || true)
+          if [ -n "$mac_rej" ]; then
+            echo "--- $mac_rej"; cat "$mac_rej"
+            mac_rx="${mac_rej%.rej}"
+            echo "===== PRE-FAILURE RX SOURCE CONTEXT ====="
+            sed -n '5030,5185p' "$mac_rx" || true
+          else
+            echo "No mac80211 rx.c reject file found."
+          fi
           echo "===== PREPARED ATH11K AHB SOURCE ====="
           src=$(find build_dir/target-* -type f -path '*/drivers/net/wireless/ath/ath11k/ahb.c' -print -quit)
           if [ -n "$src" ]; then

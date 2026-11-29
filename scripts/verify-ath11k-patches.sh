@@ -42,12 +42,19 @@ MACH="$SRC/drivers/net/wireless/ath/ath11k/mac.h"
 MAC_TX="$SRC/net/mac80211/tx.c"
 MAC_IH="$SRC/net/mac80211/ieee80211_i.h"
 MAC_STATUS="$SRC/net/mac80211/status.c"
+MAC_API_H="$SRC/include/net/mac80211.h"
+MAC_API_RX="$SRC/net/mac80211/rx.c"
 PCIC="$SRC/drivers/net/wireless/ath/ath11k/pcic.c"
 AHB="$SRC/drivers/net/wireless/ath/ath11k/ahb.c"
 
 for file in "$DP" "$DPH" "$DPTX" "$DPTXH" "$DPRX" "$CORE" "$COREH" "$MAC" "$MACH" "$MAC_TX" "$MAC_IH" "$MAC_STATUS" "$PCIC" "$AHB"; do
   [ -s "$file" ] || { echo "::error::Ath11k preflight: missing patched source $file"; exit 1; }
 done
+
+# The RX TCP-GSO merge consumes a mac80211 API added by companion patch 516.
+require_text "$MAC_API_H" "struct net_device *ieee80211_sta_rx_netdev(struct ieee80211_sta *sta);" "RX netdev API declaration"
+require_text "$MAC_API_RX" "ieee80211_sta_rx_netdev(struct ieee80211_sta *pubsta)" "RX netdev API implementation"
+require_text "$MAC_API_RX" "EXPORT_SYMBOL(ieee80211_sta_rx_netdev);" "RX netdev API export"
 
 # The ath11k scheduler depends on the mac80211 TXQ scheduling-round fix
 # carried by current OpenWrt main as subsystem patch 015.
