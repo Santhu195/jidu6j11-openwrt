@@ -13,7 +13,7 @@ diff --git a/package/kernel/mac80211/patches/subsys/515-wifi-mac80211-count-segm
 new file mode 100644
 --- /dev/null
 +++ b/package/kernel/mac80211/patches/subsys/515-wifi-mac80211-count-segments-of-received-tcp-gso-frames.patch
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,118 @@
 +From: Julius Bairaktaris <julius@bairaktaris.de>
 +Date: Mon, 23 Nov 2026 08:50:19 -0500
 +Subject: [PATCH] wifi: mac80211: count segments of received TCP GSO frames
@@ -107,7 +107,7 @@ new file mode 100644
 ++	u64_stats_add(&stats->msdu[rx->seqno_idx], segs);
 ++	u64_stats_add(&stats->bytes, extra);
 + 	u64_stats_update_end(&stats->syncp);
-+@@ -5130,12 +5174,24 @@ static void ieee80211_rx_8023(struct ieee80211_rx_data *rx,
++@@ -5130,8 +5174,20 @@
 + 			 * reclassifying the frame (see cfg80211_classify8021d).
 + 			 */
 + 			xmit_skb->priority += 256;
@@ -131,7 +131,7 @@ new file mode 100644
 + 			dev_queue_xmit(xmit_skb);
 + 		}
 +
-
++
 diff --git a/package/kernel/mac80211/patches/subsys/516-wifi-mac80211-expose-station-rx-netdev.patch b/package/kernel/mac80211/patches/subsys/516-wifi-mac80211-expose-station-rx-netdev.patch
 new file mode 100644
 --- /dev/null
