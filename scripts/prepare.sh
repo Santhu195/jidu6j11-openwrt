@@ -197,7 +197,7 @@ data = data[:start] + new_hunks + data[end:]
 # a second header hunk and, unlike the old fixed BIT(24), follows the 6.18.65
 # enum's actual position after BR_NEIGH_FORWARD_GRAT_BIT.
 import re
-data, use_count = re.subn(r"\\bBR_BPDU_FILTER\\b", "BIT(BR_BPDU_FILTER_BIT)", data)
+data, use_count = re.subn(r"\bBR_BPDU_FILTER\b", "BIT(BR_BPDU_FILTER_BIT)", data)
 if use_count != 9:
     raise SystemExit(f"Expected 9 BPDU flag use sites to rewrite, found {use_count}")
 
