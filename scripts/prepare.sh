@@ -165,7 +165,7 @@ old = """@@ -61,6 +61,7 @@ struct br_ip_list {
  #define BR_NEIGH_VLAN_SUPPRESS\tBIT(23)
 +#define BR_BPDU_FILTER\t\tBIT(24)
 """
-new = """@@ -61,4 +61,5 @@ enum bridge_flags_bit {
+new = """@@ -61,5 +61,6 @@ enum bridge_flags_bit {
  \tBR_PORT_LOCKED_BIT,
  \tBR_PORT_MAB_BIT,
  \tBR_NEIGH_VLAN_SUPPRESS_BIT,
