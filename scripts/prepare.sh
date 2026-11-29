@@ -330,8 +330,11 @@ if [ -n "$PACKAGES_COMMIT" ]; then
 fi
 ./scripts/feeds update -a
 
+# These mail patches intentionally omit Git blob index IDs.  Apply against
+# the pinned feed checkout using exact context; --3way cannot synthesize a
+# fake ancestor without those IDs and fails before trying the patch hunks.
 for p in "$ROOT"/patches/packages/*.patch; do
-  git -C feeds/packages am --3way "$p"
+  git -C feeds/packages am "$p"
 done
 
 ./scripts/feeds install -a
