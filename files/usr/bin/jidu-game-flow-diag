@@ -4,8 +4,7 @@
 # Usage: jidu-game-flow-diag [wan-device]
 set -u
 
-WAN="$1"
-[ -n "$WAN" ] || WAN=wan
+WAN="${1:-wan}"
 case "$WAN" in *[!A-Za-z0-9_.:-]*|"") echo "Invalid WAN interface: $WAN" >&2; exit 2 ;; esac
 
 section() { printf '\n===== %s =====\n' "$1"; }

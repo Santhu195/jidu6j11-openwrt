@@ -5,8 +5,7 @@ set -eu
 
 BACKUP=/etc/qosmate.d/qosmate-diffserv-profile.backup
 SERVICE=/etc/init.d/qosmate
-ACTION="$1"
-[ -n "$ACTION" ] || ACTION=status
+ACTION="${1:-status}"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 get() { uci -q get "$1" 2>/dev/null || true; }
