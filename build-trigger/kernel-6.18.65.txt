@@ -1,1 +1,3 @@
 Trigger source preflight and gated firmware build for the isolated Linux 6.18.65 branch.
+
+Retry embedded-services preflight after fixing the Tailscale UCI whitespace check.

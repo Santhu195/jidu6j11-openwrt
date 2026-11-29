@@ -349,10 +349,18 @@ if [ ! -s "$TAILSCALE_MAKEFILE" ] || [ ! -s "$TAILSCALE_CONF" ] || [ ! -s "$TAIL
   echo "::error::Tailscale package, config, or init integration is missing"
   exit 1
 fi
-if ! grep -Fqx 'PKG_VERSION:=1.104.6' "$TAILSCALE_MAKEFILE" ||
-   ! grep -Fqx "option fw_mode 'nftables'" "$TAILSCALE_CONF" ||
-   ! grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TAILSCALE_INIT"; then
-  echo "::error::Tailscale version or nftables firewall integration changed; review before building"
+if ! grep -Fqx 'PKG_VERSION:=1.104.6' "$TAILSCALE_MAKEFILE"; then
+  echo "::error::Tailscale package version is not the expected 1.104.6"
+  exit 1
+fi
+# OpenWrt's stock UCI config indents options with a tab; accept any normal
+# leading/trailing whitespace while still requiring the nftables setting.
+if ! grep -Eq "^[[:space:]]*option[[:space:]]+fw_mode[[:space:]]+'nftables'[[:space:]]*$" "$TAILSCALE_CONF"; then
+  echo "::error::Tailscale config does not default to nftables firewall mode"
+  exit 1
+fi
+if ! grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TAILSCALE_INIT"; then
+  echo "::error::Tailscale init script does not pass fw_mode to tailscaled"
   exit 1
 fi
 
