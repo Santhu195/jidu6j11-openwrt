@@ -1,0 +1,74 @@
+#!/bin/sh
+# Read-only game-streaming / Tailscale outer-flow audit.
+# Run while the game or Moonlight stream is active.
+# Usage: jidu-game-flow-diag [wan-device]
+set -u
+
+WAN="$1"
+[ -n "$WAN" ] || WAN=wan
+case "$WAN" in *[!A-Za-z0-9_.:-]*|"") echo "Invalid WAN interface: $WAN" >&2; exit 2 ;; esac
+
+section() { printf '\n===== %s =====\n' "$1"; }
+
+section "QoSmate profile (read-only)"
+if command -v uci >/dev/null 2>&1; then
+    for OPTION in qosmate.global.enabled qosmate.settings.ROOT_QDISC qosmate.settings.UPRATE qosmate.settings.DOWNRATE qosmate.cake.USE_MQ qosmate.cake.PRIORITY_QUEUE_EGRESS qosmate.cake.PRIORITY_QUEUE_INGRESS qosmate.advanced.WASHDSCPUP qosmate.advanced.WASHDSCPDOWN; do
+        printf '%-48s %s\n' "$OPTION" "$(uci -q get "$OPTION" 2>/dev/null || echo unset)"
+    done
+fi
+
+section "Client address hints"
+echo "DHCP leases (MAC, IPv4, hostname):"
+if [ -r /tmp/dhcp.leases ]; then
+    awk '{ printf "%s\t%s\t%s\n", $2, $3, $4 }' /tmp/dhcp.leases
+else
+    echo "No readable /tmp/dhcp.leases file."
+fi
+echo
+echo "LAN neighbours:"
+ip neigh show dev br-lan 2>/dev/null || true
+
+if command -v iw >/dev/null 2>&1; then
+    section "Associated Wi-Fi stations"
+    iw dev | awk '$1 == "Interface" { print $2 }' | while read -r IFACE; do
+        [ -n "$IFACE" ] || continue
+        echo "--- $IFACE ---"
+        iw dev "$IFACE" station dump 2>/dev/null |
+            grep -E '^(Station |[[:space:]]+(signal:|tx bitrate:|rx bitrate:|inactive time:))' || true
+    done
+fi
+
+if command -v tailscale >/dev/null 2>&1; then
+    section "Tailscale peer status"
+    tailscale status 2>&1 || true
+fi
+
+section "Known Sunshine / Moonlight candidate conntrack ports"
+if [ -r /proc/net/nf_conntrack ]; then
+    grep -E '(^|[[:space:]])(sport|dport)=(47984|47989|47990|47998|47999|48000|48002|48010|41641)([[:space:]]|$)' /proc/net/nf_conntrack |
+        head -80 || echo "No matching candidate ports currently present."
+else
+    echo "/proc/net/nf_conntrack is unavailable."
+fi
+echo "Candidate ports are hints only; encrypted Tailscale packets hide inner application ports."
+
+section "WAN CAKE-MQ counters"
+tc -s qdisc show dev "$WAN" 2>&1 || true
+
+section "Active QoSmate router-output classifier"
+nft -a list chain inet fw4 qosmate_router_output 2>&1 || true
+
+section "Short UDP capture across interfaces"
+if command -v tcpdump >/dev/null 2>&1; then
+    echo "Capturing up to 120 UDP packets for at most 30 seconds."
+    echo "Keep the game / Moonlight stream active during this sample."
+    tcpdump -ni any -vv -c 120 udp 2>&1 || true
+else
+    echo "tcpdump is unavailable; run tcpdump -ni any -vv -c 120 udp manually."
+fi
+
+section "Interpretation notes"
+echo "- A packet first seen on LAN then WAN is forwarded client traffic."
+echo "- A WAN UDP packet may be encrypted Tailscale transport; its port is not the inner game port."
+echo "- DS field 0xa0 is CS5 (when ECN=0); 0xc0 is CS6; 0x88 is AF41."
+echo "- This diagnostic is read-only: it does not install rules, alter DSCP or restart services."
