@@ -69,6 +69,17 @@ for p in "$ROOT"/patches/openwrt/*.patch; do
   git add -A
   git -c user.name="ci" -c user.email="ci@localhost" commit -m "Apply $(basename "$p" .patch)"
 done
+
+# Keep the kernel update explicit and fail during preparation if the version
+# bump patch or its archive checksum is absent or changed unexpectedly.
+KERNEL_VERSION_FILE="target/linux/generic/kernel-6.18"
+if ! grep -qx 'LINUX_VERSION-6.18 = .65' "$KERNEL_VERSION_FILE" ||
+   ! grep -qx 'LINUX_KERNEL_HASH-6.18.65 = c92606f956f09dc50b5a0e2af9e86763fce27ada1647de97f8d1ac8cfc95801d' "$KERNEL_VERSION_FILE"; then
+  echo "::error::Linux 6.18.65 version/checksum validation failed"
+  exit 1
+fi
+echo "::notice::Linux 6.18.65 source version and SHA256 verified"
+
 echo "::endgroup::"
 
 echo "::group::Copy custom BDFs"
