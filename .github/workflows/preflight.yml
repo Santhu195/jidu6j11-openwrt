@@ -17,6 +17,7 @@ on:
       - experiment/jidu6j11-remote-streaming-wan-shaping
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
+      - experiment/jidu6j11-kernel-6.18.65
     paths:
       # Every input copied into or used to prepare the OpenWrt tree.
       - "bdf/**"
