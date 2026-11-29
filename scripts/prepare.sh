@@ -333,9 +333,7 @@ fi
 # These mail patches intentionally omit Git blob index IDs.  Apply against
 # the pinned feed checkout using exact context; --3way cannot synthesize a
 # fake ancestor without those IDs and fails before trying the patch hunks.
-for p in "$ROOT"/patches/packages/*.patch; do
-  git -C feeds/packages am "$p"
-done
+python3 "$ROOT/scripts/apply-package-overrides.py" "$ROOT" "$PWD/feeds/packages"
 
 ./scripts/feeds install -a
 
