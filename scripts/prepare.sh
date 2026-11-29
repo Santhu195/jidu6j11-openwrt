@@ -149,6 +149,43 @@ fi
 rm -- "$NETFILTER_BACKPORT"
 echo "::notice::Skipping 706-04; Linux 6.18.65 already masks VLAN PCP bits in both flowtable tuple parse paths"
 
+# The bridge BPDU-filter backport predates the current bridge_flags_bit
+# enum. Rebase only its if_bridge.h declaration hunk onto the 6.18.65
+# enum-based flags while preserving the remaining functional patch hunks.
+BRIDGE_BPDU_PATCH="target/linux/generic/pending-6.18/710-bridge-add-knob-for-filtering-rx-tx-BPDU-pack.patch"
+python3 - "$BRIDGE_BPDU_PATCH" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+data = path.read_text()
+old = """@@ -61,6 +61,7 @@ struct br_ip_list {
+ #define BR_PORT_LOCKED\t\tBIT(21)
+ #define BR_PORT_MAB\t\tBIT(22)
+ #define BR_NEIGH_VLAN_SUPPRESS\tBIT(23)
++#define BR_BPDU_FILTER\t\tBIT(24)
+"""
+new = """@@ -61,4 +61,5 @@ enum bridge_flags_bit {
+ \tBR_PORT_LOCKED_BIT,
+ \tBR_PORT_MAB_BIT,
+ \tBR_NEIGH_VLAN_SUPPRESS_BIT,
+ \tBR_NEIGH_FORWARD_GRAT_BIT,
++\tBR_BPDU_FILTER_BIT,
+ };
+@@ -89,4 +90,5 @@
+ #define BR_PORT_LOCKED\t\tBIT(BR_PORT_LOCKED_BIT)
+ #define BR_PORT_MAB\t\tBIT(BR_PORT_MAB_BIT)
+ #define BR_NEIGH_VLAN_SUPPRESS\tBIT(BR_NEIGH_VLAN_SUPPRESS_BIT)
+ #define BR_NEIGH_FORWARD_GRAT\tBIT(BR_NEIGH_FORWARD_GRAT_BIT)
++#define BR_BPDU_FILTER\t\tBIT(BR_BPDU_FILTER_BIT)
+"""
+if data.count(old) != 1:
+    raise SystemExit("Expected exactly one legacy BPDU flag hunk; refusing an unsafe rewrite")
+data = data.replace(old, new, 1)
+path.write_text(data)
+PY
+echo "::notice::Rebased BPDU-filter flag declaration onto Linux 6.18.65 bridge_flags_bit enum"
+
 echo "::endgroup::"
 
 echo "::group::Copy custom BDFs"

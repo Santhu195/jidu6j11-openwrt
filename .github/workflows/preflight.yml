@@ -209,6 +209,8 @@ jobs:
             exit 1
           fi
           bash ../scripts/verify-netfilter-flowtable-vlan.sh "$flowtable_src"
+          bridge_src=$(dirname "$(dirname "$flowtable_src")")
+          bash ../scripts/verify-bridge-bpdu-filter.sh "$bridge_src"
 
           edma_tx=$(find build_dir/target-* -type f \
             -path '*/drivers/net/ethernet/qualcomm/ppe/edma_tx.c' -print -quit)
