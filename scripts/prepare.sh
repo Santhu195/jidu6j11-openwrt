@@ -119,7 +119,28 @@ if [ ! -s "$NETFILTER_BACKPORT" ]; then
   echo "::error::Expected netfilter VLAN-ID backport is missing: $NETFILTER_BACKPORT"
   exit 1
 fi
-if ! grep -Fqx 'Subject: [PATCH] netfilter: flowtable: use the vlan id, not the full tci, in the tuple key' "$NETFILTER_BACKPORT" ||
+netfilter_subject=$(awk '
+  /^Subject: / {
+    sub(/^Subject: /, "")
+    subject = $0
+    in_subject = 1
+    next
+  }
+  in_subject && /^[[:space:]]/ {
+    sub(/^[[:space:]]+/, "")
+    subject = subject " " $0
+    next
+  }
+  in_subject {
+    print subject
+    exit
+  }
+  END {
+    if (in_subject)
+      print subject
+  }
+' "$NETFILTER_BACKPORT" | tail -n 1)
+if [ "$netfilter_subject" != "[PATCH] netfilter: flowtable: use the vlan id, not the full tci, in the tuple key" ] ||
    ! grep -Fq 'tuple->encap[i].id = skb_vlan_tag_get_id(skb);' "$NETFILTER_BACKPORT" ||
    ! grep -Fq 'tuple->encap[i].id = ntohs(veth->h_vlan_TCI) & VLAN_VID_MASK;' "$NETFILTER_BACKPORT"; then
   echo "::error::Unexpected content in netfilter VLAN-ID backport; refusing to skip it"

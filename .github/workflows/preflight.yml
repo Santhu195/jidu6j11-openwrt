@@ -159,7 +159,7 @@ jobs:
             echo "No mac80211 rx.c reject file found."
           fi
           echo "===== PREPARED ATH11K AHB SOURCE ====="
-          src=$(find build_dir/target-* -type f -path '*/drivers/net/wireless/ath/ath11k/ahb.c' -print -quit)
+          src=$(find build_dir/target-* -type f -path '*/drivers/net/wireless/ath/ath11k/ahb.c' -print -quit 2>/dev/null || true)
           if [ -n "$src" ]; then
             dir="$(dirname "$src")"
             grep -n -A55 -B8 'ath11k_ahb_ce_irq_enable' "$src" | head -120 || true
