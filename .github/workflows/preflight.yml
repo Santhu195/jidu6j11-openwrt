@@ -18,6 +18,7 @@ on:
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
       - experiment/jidu6j11-kernel-6.18.65
+      - fix/mac80211-ns-common-linux-6.18
       - experiment/qosmate-diffserv8-kernel-6.18.65
       - experiment/qosmate-persistent-router-classification
     paths:
