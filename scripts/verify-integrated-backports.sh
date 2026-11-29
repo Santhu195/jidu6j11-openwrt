@@ -94,12 +94,21 @@ grep -Fqx 'LINUX_VERSION-6.18 = .65' target/linux/generic/kernel-6.18
 grep -Fqx 'LINUX_KERNEL_HASH-6.18.65 = c92606f956f09dc50b5a0e2af9e86763fce27ada1647de97f8d1ac8cfc95801d' target/linux/generic/kernel-6.18
 
 echo "===== mac80211 namespace callback: one upstream implementation ====="
-WIPHY_SRC=$(find build_dir/target-* -type f -path '*/backports-7.2/net/wireless/sysfs.c' -print -quit)
-test -n "$WIPHY_SRC"
-grep -Fq 'static const struct ns_common *wiphy_namespace' "$WIPHY_SRC"
-grep -Fq 'return to_ns_common(wiphy_net(wiphy));' "$WIPHY_SRC"
-grep -Fqx '+#if LINUX_VERSION_IS_GEQ(6,18,65)' package/kernel/mac80211/patches/build/150-sysfs-backport.patch
-test ! -e "$ROOT/patches/mac80211/subsys/999-wiphy-namespace-ns-common-linux-6.18.patch"
+# The prepared backports source and both callback branches were already
+# verified immediately after mac80211/prepare by verify-ath11k-patches.sh.
+# target/linux/prepare may refresh staging, so do not repeat a lookup into
+# that intermediate build_dir tree here. Verify the persistent source inputs.
+WIPHY_PATCH="package/kernel/mac80211/patches/build/150-sysfs-backport.patch"
+if ! grep -Fqx '+#if LINUX_VERSION_IS_GEQ(6,18,65)' "$WIPHY_PATCH"; then
+  echo "::error::mac80211 150-sysfs-backport.patch does not select ns_common at Linux 6.18.65"
+  grep -n -E 'LINUX_VERSION_IS_GEQ|wiphy_namespace|to_ns_common' "$WIPHY_PATCH" || true
+  exit 1
+fi
+if [ -e "$ROOT/patches/mac80211/subsys/999-wiphy-namespace-ns-common-linux-6.18.patch" ]; then
+  echo "::error::Duplicate local wiphy namespace patch is present; keep the single upstream compatibility patch"
+  exit 1
+fi
+echo "::notice::6.18.65 namespace guard is pinned in the single upstream compatibility patch; staged source was checked in ath11k preflight."
 
 echo "===== QoSmate PR #38 integration retained ====="
 grep -Fq 'QOSMATE_BACKEND_VERSION=1.9.0' "$ROOT/scripts/prepare.sh"
