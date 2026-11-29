@@ -5,7 +5,9 @@ Subject: [PATCH] mac80211: backport ns_common wiphy sysfs namespace API
 Linux 6.18.65 changes kernfs/sysfs namespace callbacks from const void *
 to const struct ns_common *. The bundled OpenWrt backports-7.2 source
 still provides the old wiphy_namespace() signature, which fails to
-compile against the 6.18.65 device class callback type.
+compile against the 6.18.65 device class callback type. The core kernel
+already has this stable API transition; this patch synchronizes only the
+separately compiled backports wireless stack with that kernel interface.
 
 Backport the corresponding upstream Linux stable wireless change:
 return the network namespace's ns_common representation and use the
