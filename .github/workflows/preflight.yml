@@ -238,3 +238,22 @@ jobs:
 
           grep -Fq 'PKG_RELEASE:=22' package/kernel/mac80211/Makefile
           echo "::notice::All source preflight checks passed. No firmware or kernel compilation was run."
+
+      - name: Capture bridge BPDU patch reject and header on failure
+        if: failure()
+        working-directory: openwrt
+        run: |
+          reject=$(find build_dir/target-* -type f -path '*/include/linux/if_bridge.h.rej' -print -quit 2>/dev/null || true)
+          if [ -n "$reject" ]; then
+            header="${reject%.rej}"
+            echo "===== BPDU HEADER REJECT ====="
+            cat "$reject"
+            echo "===== PREPARED if_bridge.h AROUND ENUM AND MASK ====="
+            nl -ba "$header" | sed -n '35,110p'
+          else
+            echo "No if_bridge.h reject file found."
+            header=$(find build_dir/target-* -type f -path '*/include/linux/if_bridge.h' -print -quit 2>/dev/null || true)
+            if [ -n "$header" ]; then
+              nl -ba "$header" | sed -n '35,110p'
+            fi
+          fi
