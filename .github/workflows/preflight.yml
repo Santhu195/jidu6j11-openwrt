@@ -212,6 +212,14 @@ jobs:
           bridge_src=$(dirname "$(dirname "$(dirname "$flowtable_src")")")
           bash ../scripts/verify-bridge-bpdu-filter.sh "$bridge_src"
 
+          st1202_src=$(find build_dir/target-* -type f \
+            -path '*/drivers/leds/leds-st1202.c' -print -quit)
+          if [ -z "$st1202_src" ]; then
+            echo "::error::Prepared ST1202 LED driver source was not found"
+            exit 1
+          fi
+          bash ../scripts/verify-st1202-blink.sh "$st1202_src"
+
           edma_tx=$(find build_dir/target-* -type f \
             -path '*/drivers/net/ethernet/qualcomm/ppe/edma_tx.c' -print -quit)
           if [ -z "$edma_tx" ]; then
@@ -239,21 +247,21 @@ jobs:
           grep -Fq 'PKG_RELEASE:=22' package/kernel/mac80211/Makefile
           echo "::notice::All source preflight checks passed. No firmware or kernel compilation was run."
 
-      - name: Capture bridge BPDU patch reject and header on failure
+      - name: Capture kernel patch rejects on failure
         if: failure()
         working-directory: openwrt
         run: |
-          reject=$(find build_dir/target-* -type f -path '*/include/linux/if_bridge.h.rej' -print -quit 2>/dev/null || true)
-          if [ -n "$reject" ]; then
-            header="${reject%.rej}"
-            echo "===== BPDU HEADER REJECT ====="
-            cat "$reject"
-            echo "===== PREPARED if_bridge.h AROUND ENUM AND MASK ====="
-            nl -ba "$header" | sed -n '35,110p'
+          mapfile -t rejects < <(find build_dir/target-* -type f -name '*.rej' -print 2>/dev/null | sort || true)
+          if [ "${#rejects[@]}" -eq 0 ]; then
+            echo "No kernel patch reject files found."
           else
-            echo "No if_bridge.h reject file found."
-            header=$(find build_dir/target-* -type f -path '*/include/linux/if_bridge.h' -print -quit 2>/dev/null || true)
-            if [ -n "$header" ]; then
-              nl -ba "$header" | sed -n '35,110p'
-            fi
+            for reject in "${rejects[@]}"; do
+              echo "===== PATCH REJECT: $reject ====="
+              cat "$reject"
+            done
+          fi
+          header=$(find build_dir/target-* -type f -path '*/include/linux/if_bridge.h' -print -quit 2>/dev/null || true)
+          if [ -n "$header" ]; then
+            echo "===== PREPARED if_bridge.h FLAGS ====="
+            nl -ba "$header" | sed -n '35,110p'
           fi

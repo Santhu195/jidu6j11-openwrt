@@ -210,6 +210,25 @@ path.write_text(data)
 PY
 echo "::notice::Rebased BPDU filter onto the 6.18.65 enum and rewrote all 9 call sites to use its BIT mask"
 
+# Linux stable v6.18.65 already contains ST1202 hardware blink support.
+# Skip the older OpenWrt backport only after validating its exact subject and
+# distinctive implementation markers; verify the prepared kernel source after
+# the remaining target/linux patch series has completed.
+ST1202_BACKPORT="target/linux/generic/pending-6.18/880-leds-st1202-add-hardware-accelerated-blink-support.patch"
+if [ ! -s "$ST1202_BACKPORT" ]; then
+  echo "::error::Expected ST1202 blink backport is missing: $ST1202_BACKPORT"
+  exit 1
+fi
+if ! grep -Fqx 'Subject: [PATCH] leds: st1202: Add hardware-accelerated blink support' "$ST1202_BACKPORT" ||
+   ! grep -Fq 'static int st1202_blink_set(' "$ST1202_BACKPORT" ||
+   ! grep -Fq 'led->led_cdev.blink_set = st1202_blink_set;' "$ST1202_BACKPORT" ||
+   ! grep -Fq 'ST1202_BLINK_DEFAULT_DELAY' "$ST1202_BACKPORT"; then
+  echo "::error::Unexpected ST1202 blink patch contents; refusing to skip it"
+  exit 1
+fi
+rm -- "$ST1202_BACKPORT"
+echo "::notice::Skipping 880 ST1202 blink backport; Linux 6.18.65 already includes hardware blink support"
+
 echo "::endgroup::"
 
 echo "::group::Copy custom BDFs"
