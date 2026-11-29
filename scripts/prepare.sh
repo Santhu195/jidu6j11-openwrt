@@ -211,8 +211,8 @@ if "BIT(24)" in data or "struct br_ip_list {" in data[start:end + len(next_file)
     raise SystemExit("Legacy BPDU flag declaration remains after rewrite")
 
 path.write_text(data)
-PYPY
-echo "::notice::Rebased BPDU-filter flag declaration onto Linux 6.18.65 bridge_flags_bit enum"
+PY
+echo "::notice::Rewrote the complete BPDU bridge-header patch section for Linux 6.18.65"
 
 echo "::endgroup::"
 
