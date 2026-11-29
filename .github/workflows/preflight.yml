@@ -19,6 +19,7 @@ on:
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
       - experiment/jidu6j11-kernel-6.18.65
       - experiment/qosmate-diffserv8-kernel-6.18.65
+      - experiment/qosmate-persistent-router-classification
     paths:
       # Every input copied into or used to prepare the OpenWrt tree.
       - "bdf/**"
@@ -66,7 +67,9 @@ jobs:
           grep -Fq 'verify_pair diffserv8 diffserv8' files/usr/bin/qosmate-diffserv-profile
           grep -Fq 'rollback_test' files/usr/bin/qosmate-diffserv-profile
           grep -Fq 'timeout 30 tcpdump' files/usr/bin/jidu-game-flow-diag
-          echo "::notice::QoSmate DiffServ8 helper and read-only game-flow diagnostic passed shell and safety checks"
+          test -s patches/qosmate/0001-preserve-ct-marks-and-classify-router-output.patch
+          bash -n scripts/verify-qosmate-classification.sh
+          echo "::notice::QoSmate DiffServ8 helper and QoSmate firmware patch inputs passed shell and safety checks"
 
       - name: Install source-preparation dependencies
         run: |
@@ -95,6 +98,10 @@ jobs:
         env:
           OPENWRT_COMMIT: ${{ steps.upstream.outputs.sha }}
         run: bash scripts/prepare.sh
+
+      - name: Verify firmware-persistent QoSmate classification source
+        working-directory: openwrt
+        run: bash ../scripts/verify-qosmate-classification.sh package/qosmate/etc/qosmate.sh
 
       - name: Download source archives (no compilation)
         working-directory: openwrt

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: JIDU6611 OpenWrt integration
+Subject: [PATCH] qosmate: preserve Tailscale conntrack marks and classify router output
+
+Preserve all conntrack mark bits outside QoSmate's DSCP and valid bits when
+storing DSCP for ctinfo restoration. This prevents QoSmate from erasing
+Tailscale's mark range (including 0x00080000).
+
+Add a dedicated output-hook chain for router-originated WAN traffic:
+AdGuard Home (pinned package UID 853) and NTP UDP destination port 123.
+Mark both IPv4 and IPv6 traffic CS6 and store DSCP in conntrack using
+the same upper-bit-preserving mask.
+
+The changes live in the pinned QoSmate backend, whose generated
+ruleset-post/dscptag.nft is recreated on every QoSmate restart.
+
+---
+diff --git a/etc/qosmate.sh b/etc/qosmate.sh
+--- a/etc/qosmate.sh
++++ b/etc/qosmate.sh
+@@ -1222,4 +1222,4 @@
+         # Store DSCP in conntrack for restoration on ingress
+-        ct mark set ip dscp or 128 counter
+-        ct mark set ip6 dscp or 128 counter
++        ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter
++        ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter
+
+@@ -1231,4 +1231,12 @@
+     }
+
++    chain qosmate_router_output {
++        type filter hook output priority filter + 10; policy accept;
++        oifname $wan meta skuid 853 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv4"
++        oifname $wan meta skuid 853 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv6"
++        oifname $wan udp dport 123 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv4"
++        oifname $wan udp dport 123 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv6"
++    }
++
+ $(generate_ratelimit_rules)
+ }
+--
+2.43.0

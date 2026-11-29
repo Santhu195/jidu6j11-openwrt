@@ -342,6 +342,20 @@ if [ ! -s package/qosmate/Makefile ] || [ ! -s package/luci-app-qosmate/Makefile
   exit 1
 fi
 
+# Apply the firmware-persistent JIDU QoSmate marking fixes to the exact pinned
+# backend source. Keep the upstream source pin unchanged and apply our patch
+# only after verifying that pinned commit.
+QOSMATE_CLASSIFICATION_PATCH="$ROOT/patches/qosmate/0001-preserve-ct-marks-and-classify-router-output.patch"
+if [ ! -s "$QOSMATE_CLASSIFICATION_PATCH" ]; then
+  echo "::error::Pinned QoSmate classification patch is missing"
+  exit 1
+fi
+git -C package/qosmate apply --check "$QOSMATE_CLASSIFICATION_PATCH"
+git -C package/qosmate apply "$QOSMATE_CLASSIFICATION_PATCH"
+bash "$ROOT/scripts/verify-qosmate-classification.sh" package/qosmate/etc/qosmate.sh
+QOSMATE_CLASSIFICATION_PATCH_SHA="$(sha256sum "$QOSMATE_CLASSIFICATION_PATCH" | awk '{print $1}')"
+echo "::notice::Applied and verified JIDU QoSmate mark-preservation and router-output classification patch ($QOSMATE_CLASSIFICATION_PATCH_SHA)"
+
 # Upstream v1.9.0 ships the luci.qosmate_stats RPC helper and its statistics
 # view, but the package Makefile omits installing that helper. Install it as
 # part of the package and bump the local package release for this packaging fix.
@@ -371,6 +385,7 @@ fi
 cat >> "$ROOT/build-info.env" <<EOF
 QOSMATE_BACKEND_SHA=$backend_sha
 QOSMATE_LUCI_SHA=$luci_sha
+QOSMATE_CLASSIFICATION_PATCH_SHA=$QOSMATE_CLASSIFICATION_PATCH_SHA
 EOF
 echo "::notice::QoSmate backend and LuCI frontend pinned to v1.9.0 ($backend_sha / $luci_sha)"
 echo "::endgroup::"

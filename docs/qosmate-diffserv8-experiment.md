@@ -120,10 +120,35 @@ Interpret captures carefully:
 
 Do not add a CS5 marking rule until the active session's real packet path and outer DSCP/five-tuple are identified. A blanket UDP or UDP/41641 rule can promote unrelated VPN traffic and defeat the intended classification.
 
-## 6. Safety
+## 6. Firmware-persistent router classification
+
+The Linux 6.18.65 firmware preparation step applies
+`patches/qosmate/0001-preserve-ct-marks-and-classify-router-output.patch`
+to the pinned QoSmate v1.9.0 backend. It first verifies the upstream backend
+commit, checks that the patch applies cleanly, and runs
+`scripts/verify-qosmate-classification.sh` before building the package.
+
+The patch makes the live-router changes survive firmware upgrades:
+
+- QoSmate stores IPv4 and IPv6 DSCP in conntrack without clearing Tailscale
+  or other upper conntrack-mark bits. It owns only bits 0-5 and bit 7.
+- A dedicated output-hook chain marks AdGuard Home UID 853 and router-originated
+  UDP destination port 123 as CS6 on WAN, for both IPv4 and IPv6.
+- AdGuard UID 853 is fixed by the pinned OpenWrt packages feed's
+  `USERID:=adguardhome=853:adguardhome=853` package definition.
+- The chain is generated into QoSmate's own `inet dscptag` table, so QoSmate
+  recreates it whenever the service regenerates its nftables rules.
+
+This does not add a gaming CS5 rule. The game-flow audit must identify the
+actual client, packet path and marking before a targeted CS5 rule is authored.
+The firmware patch is applied to the pinned backend during each clean build;
+an independent in-place QoSmate backend self-update can replace the patched
+script and would require the patch to be reapplied.
+
+## 7. Safety
 
 - Production remains `diffserv4` until a human explicitly runs `test-diffserv8`.
 - `restore` writes back the exact two saved production values and verifies both qdiscs.
-- The profile helper is independent of the QoSmate backend and does not patch or update QoSmate.
+- The profile selector does not change QoSmate's backend or any active router settings.
 - Installing the helper or booting the firmware does not restart QoSmate or alter a live qdisc.
 - The game-flow diagnostic is read-only.
