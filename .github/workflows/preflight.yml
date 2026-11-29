@@ -192,6 +192,16 @@ jobs:
         run: |
           make target/linux/prepare V=s
 
+          ksmbd_tcp=$(find build_dir/target-* -type f \
+            -path '*/fs/smb/server/transport_tcp.c' -print -quit)
+          ksmbd_smb2=$(find build_dir/target-* -type f \
+            -path '*/fs/smb/server/smb2pdu.c' -print -quit)
+          if [ -z "$ksmbd_tcp" ] || [ -z "$ksmbd_smb2" ]; then
+            echo "::error::Prepared ksmbd TCP or SMB2 source was not found"
+            exit 1
+          fi
+          bash ../scripts/verify-ksmbd-backports.sh "$ksmbd_tcp" "$ksmbd_smb2"
+
           edma_tx=$(find build_dir/target-* -type f \
             -path '*/drivers/net/ethernet/qualcomm/ppe/edma_tx.c' -print -quit)
           if [ -z "$edma_tx" ]; then

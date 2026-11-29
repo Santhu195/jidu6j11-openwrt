@@ -80,6 +80,37 @@ if ! grep -qx 'LINUX_VERSION-6.18 = .65' "$KERNEL_VERSION_FILE" ||
 fi
 echo "::notice::Linux 6.18.65 source version and SHA256 verified"
 
+# Linux stable v6.18.65 already contains the functional changes from these two
+# OpenWrt backports. Re-applying them rejects every hunk against the newer
+# stable source. Keep the distinct SMB signing and TCP netns-reference
+# backports (502 and 503) below in OpenWrt's normal patch series.
+KSMBD_BACKPORT_DIR="target/linux/generic/backport-6.18"
+KSMBD_REDUNDANT_BACKPORTS=(
+  "500-v6.19-ksmbd-server-avoid-busy-polling-in-accept-loop.patch"
+  "504-v7.3-ksmbd-fix-listener-task-lifetime-on-netdev-events.patch"
+)
+for patch in "${KSMBD_REDUNDANT_BACKPORTS[@]}"; do
+  path="$KSMBD_BACKPORT_DIR/$patch"
+  if [ ! -s "$path" ]; then
+    echo "::error::Expected upstream ksmbd backport is missing: $path"
+    exit 1
+  fi
+  case "$patch" in
+    500-*)
+      subject="Subject: [PATCH] ksmbd: server: avoid busy polling in accept loop"
+      ;;
+    504-*)
+      subject="Subject: [PATCH] ksmbd: fix listener task lifetime on netdev events"
+      ;;
+  esac
+  if ! grep -Fqx "$subject" "$path"; then
+    echo "::error::Unexpected content in upstream ksmbd patch: $path"
+    exit 1
+  fi
+  rm -- "$path"
+  echo "::notice::Skipping $patch; its changes are already present in Linux 6.18.65"
+done
+
 echo "::endgroup::"
 
 echo "::group::Copy custom BDFs"
