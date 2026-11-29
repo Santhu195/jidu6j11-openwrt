@@ -55,12 +55,42 @@ done
 # Linux 6.18.65 changed sysfs namespace callbacks to return ns_common.
 # The local backports-7.2 compatibility patch must update both the callback
 # prototype and the network-namespace conversion before wireless compilation.
-require_text "$WIPHY_SYSFS" "static const struct ns_common *wiphy_namespace(const struct device *d)" "Linux 6.18 ns_common wiphy namespace callback"
-require_text "$WIPHY_SYSFS" "return to_ns_common(wiphy_net(wiphy));" "Linux 6.18 network namespace conversion"
-if grep -Fq "static const void *wiphy_namespace" "$WIPHY_SYSFS"; then
-  echo "::error::Ath11k preflight: obsolete const void * wiphy namespace callback remains"
-  exit 1
-fi
+# The upstream compatibility patch intentionally keeps the pre-6.18.65
+# const-void callback inside the #else fallback. Its presence is not an error:
+# on this 6.18.65 target the ns_common branch must be selected by the guard.
+python3 - "$WIPHY_SYSFS" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8", errors="replace")
+match = re.search(
+    r"(?ms)^#if[ \\t]+LINUX_VERSION_IS_GEQ\\(6,18,65\\)[ \\t]*\\n"
+    r"(?P<current>.*?)^#else[ \\t]*\\n"
+    r"(?P<legacy>.*?)^#endif(?:[ \\t].*)?$",
+    source,
+)
+if not match:
+    print(f"::error::Ath11k preflight: expected 6.18.65 namespace compatibility #if/#else block in {path}")
+    raise SystemExit(1)
+
+current = match.group("current")
+legacy = match.group("legacy")
+if "static const struct ns_common *wiphy_namespace(const struct device *d)" not in current:
+    print(f"::error::Ath11k preflight: 6.18.65 branch does not declare ns_common wiphy_namespace in {path}")
+    raise SystemExit(1)
+if "return to_ns_common(wiphy_net(wiphy));" not in current:
+    print(f"::error::Ath11k preflight: 6.18.65 branch does not convert wiphy_net to ns_common in {path}")
+    raise SystemExit(1)
+if "static const void *wiphy_namespace(const struct device *d)" not in legacy:
+    print(f"::error::Ath11k preflight: legacy const-void fallback is missing from #else in {path}")
+    raise SystemExit(1)
+if "return wiphy_net(wiphy);" not in legacy:
+    print(f"::error::Ath11k preflight: legacy callback return is missing from #else in {path}")
+    raise SystemExit(1)
+print("::notice::Linux 6.18.65 selects ns_common; const-void callback is retained only for older kernels")
+PY
 
 # The RX TCP-GSO merge consumes a mac80211 API added by companion patch 516.
 require_text "$MAC_API_H" "struct net_device *ieee80211_sta_rx_netdev(struct ieee80211_sta *sta);" "RX netdev API declaration"

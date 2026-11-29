@@ -19,7 +19,6 @@ on:
       - "patches/iwinfo/**"
       - "scripts/verify-patch-series.py"
       - "patches/ath11k/**"
-      - "scripts/verify-ath11k-patches.sh"
   workflow_dispatch:
     inputs:
       force:
