@@ -10,6 +10,7 @@ on:
       - experiment/jidu6j11-ahb-rss-rps-cake-mq-26177
       - experiment/jidu6j11-remote-streaming-wan-shaping
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
+      - experiment/qosmate-diffserv8-game-audit
     paths:
       # Every input copied into or used to prepare the OpenWrt tree.
       - "bdf/**"
@@ -44,6 +45,19 @@ jobs:
     steps:
       - name: Checkout integration branch
         uses: actions/checkout@v4
+
+      - name: Validate QoSmate experiment utilities (no router changes)
+        run: |
+          test -x files/usr/bin/qosmate-diffserv-profile
+          test -x files/usr/bin/jidu-game-flow-diag
+          sh -n files/usr/bin/qosmate-diffserv-profile
+          sh -n files/usr/bin/jidu-game-flow-diag
+          grep -Fq 'qosmate.cake.USE_MQ' files/usr/bin/qosmate-diffserv-profile
+          grep -Fq 'qosmate.cake.PRIORITY_QUEUE_EGRESS' files/usr/bin/qosmate-diffserv-profile
+          grep -Fq 'qosmate.cake.PRIORITY_QUEUE_INGRESS' files/usr/bin/qosmate-diffserv-profile
+          grep -Fq 'verify_pair diffserv8 diffserv8' files/usr/bin/qosmate-diffserv-profile
+          grep -Fq 'rollback_test' files/usr/bin/qosmate-diffserv-profile
+          echo "::notice::QoSmate DiffServ8 helper and read-only game-flow diagnostic passed shell and safety checks"
 
       - name: Install source-preparation dependencies
         run: |
