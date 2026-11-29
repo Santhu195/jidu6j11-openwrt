@@ -46,10 +46,21 @@ MAC_API_H="$SRC/include/net/mac80211.h"
 MAC_API_RX="$SRC/net/mac80211/rx.c"
 PCIC="$SRC/drivers/net/wireless/ath/ath11k/pcic.c"
 AHB="$SRC/drivers/net/wireless/ath/ath11k/ahb.c"
+WIPHY_SYSFS="$SRC/net/wireless/sysfs.c"
 
-for file in "$DP" "$DPH" "$DPTX" "$DPTXH" "$DPRX" "$CORE" "$COREH" "$MAC" "$MACH" "$MAC_TX" "$MAC_IH" "$MAC_STATUS" "$PCIC" "$AHB"; do
+for file in "$DP" "$DPH" "$DPTX" "$DPTXH" "$DPRX" "$CORE" "$COREH" "$MAC" "$MACH" "$MAC_TX" "$MAC_IH" "$MAC_STATUS" "$PCIC" "$AHB" "$WIPHY_SYSFS"; do
   [ -s "$file" ] || { echo "::error::Ath11k preflight: missing patched source $file"; exit 1; }
 done
+
+# Linux 6.18.65 changed sysfs namespace callbacks to return ns_common.
+# The local backports-7.2 compatibility patch must update both the callback
+# prototype and the network-namespace conversion before wireless compilation.
+require_text "$WIPHY_SYSFS" "static const struct ns_common *wiphy_namespace(const struct device *d)" "Linux 6.18 ns_common wiphy namespace callback"
+require_text "$WIPHY_SYSFS" "return to_ns_common(wiphy_net(wiphy));" "Linux 6.18 network namespace conversion"
+if grep -Fq "static const void *wiphy_namespace" "$WIPHY_SYSFS"; then
+  echo "::error::Ath11k preflight: obsolete const void * wiphy namespace callback remains"
+  exit 1
+fi
 
 # The RX TCP-GSO merge consumes a mac80211 API added by companion patch 516.
 require_text "$MAC_API_H" "struct net_device *ieee80211_sta_rx_netdev(struct ieee80211_sta *sta);" "RX netdev API declaration"
