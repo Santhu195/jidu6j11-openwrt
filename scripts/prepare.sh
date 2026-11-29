@@ -319,6 +319,61 @@ for p in "$ROOT"/patches/packages/*.patch; do
 done
 
 ./scripts/feeds install -a
+
+echo "::group::Validate embedded services and Tailscale firewall defaults"
+ADGUARDHOME_MAKEFILE="feeds/packages/net/adguardhome/Makefile"
+TAILSCALE_MAKEFILE="feeds/packages/net/tailscale/Makefile"
+TAILSCALE_CONF="feeds/packages/net/tailscale/files/tailscale.conf"
+TAILSCALE_INIT="feeds/packages/net/tailscale/files/tailscale.init"
+
+if [ ! -s "$ADGUARDHOME_MAKEFILE" ]; then
+  echo "::error::OpenWrt AdGuard Home package recipe is missing"
+  exit 1
+fi
+for expected in \
+  'PKG_VERSION:=1.0.0' \
+  'PKG_HASH:=fb7b67a40bcd81063cf0f7fbc5c27cd5ae71cc6434a4b5342885ebb3e51586d6' \
+  'FRONTEND_HASH:=70537426c7438ccce1f0997843676042bd01a7fa09cd5cd1a464bcb9e65152c5'; do
+  if ! grep -Fqx "$expected" "$ADGUARDHOME_MAKEFILE"; then
+    echo "::error::AdGuard Home 1.0.0 package pin/checksum mismatch: $expected"
+    exit 1
+  fi
+done
+if ! grep -Fq 'DEPENDS:=$(GO_ARCH_DEPENDS)' "$ADGUARDHOME_MAKEFILE" ||
+   ! grep -Fq '$(call GoBinPackage,adguardhome)' "$ADGUARDHOME_MAKEFILE"; then
+  echo "::error::AdGuard Home must be built as a target-architecture OpenWrt Go package"
+  exit 1
+fi
+
+if [ ! -s "$TAILSCALE_MAKEFILE" ] || [ ! -s "$TAILSCALE_CONF" ] || [ ! -s "$TAILSCALE_INIT" ]; then
+  echo "::error::Tailscale package, config, or init integration is missing"
+  exit 1
+fi
+if ! grep -Fqx 'PKG_VERSION:=1.104.6' "$TAILSCALE_MAKEFILE" ||
+   ! grep -Fqx "option fw_mode 'nftables'" "$TAILSCALE_CONF" ||
+   ! grep -Fq 'TS_DEBUG_FIREWALL_MODE="$fw_mode"' "$TAILSCALE_INIT"; then
+  echo "::error::Tailscale version or nftables firewall integration changed; review before building"
+  exit 1
+fi
+
+# Never add a rootfs overlay for /etc/config/firewall: a static image copy
+# would replace the router's administrator-managed Tailscale zone/forwardings
+# during sysupgrade. Keep that custom policy in the config-preserved overlay.
+if [ -e "$ROOT/files/etc/config/firewall" ]; then
+  echo "::error::Refusing a rootfs /etc/config/firewall overlay that could overwrite custom Tailscale firewall rules"
+  exit 1
+fi
+
+adguardhome_version="$(sed -n 's/^PKG_VERSION:=//p' "$ADGUARDHOME_MAKEFILE" | head -n1)"
+tailscale_version="$(sed -n 's/^PKG_VERSION:=//p' "$TAILSCALE_MAKEFILE" | head -n1)"
+cat >> "$ROOT/build-info.env" <<EOF
+ADGUARDHOME_VERSION=$adguardhome_version
+TAILSCALE_VERSION=$tailscale_version
+QOSMATE_BACKEND_VERSION=1.9.0
+QOSMATE_LUCI_VERSION=1.9.0
+EOF
+echo "::notice::AdGuard Home $adguardhome_version, Tailscale $tailscale_version (nftables mode), and QoSmate v1.9.0 package pins verified"
+echo "::endgroup::"
 echo "::endgroup::"
 
 echo "::group::Build UnTangled 0.1.12 package"

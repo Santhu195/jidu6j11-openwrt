@@ -43,7 +43,7 @@ kmod-tun
 kmod-zram
 kmod-nat46
 
-# --- QoSmate / CAKE-MQ (preserve the active QoSmate manager) ---
+# --- QoSmate v1.9.0 backend + LuCI frontend / CAKE-MQ runtime ---
 qosmate
 luci-app-qosmate
 kmod-sched
@@ -75,7 +75,7 @@ iw-full
 kmod-jool-netfilter
 jool-tools-netfilter
 
-# --- Core services ---
+# --- Core services (AdGuard Home 1.0.0; Tailscale 1.104.6) ---
 adguardhome
 tailscale
 untangled-full
