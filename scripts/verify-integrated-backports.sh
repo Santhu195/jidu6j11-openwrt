@@ -112,7 +112,7 @@ echo "::notice::6.18.65 namespace guard is pinned in the single upstream compati
 
 echo "===== QoSmate PR #38 integration retained ====="
 grep -Fq 'QOSMATE_BACKEND_VERSION=1.9.0' "$ROOT/scripts/prepare.sh"
-grep -Fq 'qosmate-fq-pie' "$ROOT/config/extra-packages.txt"
+grep -Fqx 'kmod-sched-fq-pie' "$ROOT/config/extra-packages.txt"
 test -s "$ROOT/scripts/apply-qosmate-fq-pie.py"
 test -s "$ROOT/scripts/verify-qosmate-fq-pie.sh"
 
