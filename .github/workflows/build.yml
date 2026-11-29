@@ -9,6 +9,7 @@ on:
       - experiment/jidu6j11-remote-streaming-ath11k-pagepool
       - experiment/jidu6j11-ath11k-recovery-v3-pagepool
       - experiment/jidu6j11-kernel-6.18.65
+      - fix/mac80211-ns-common-linux-6.18
     # Workflow-only maintenance commits must not start an expensive image build.
     paths-ignore:
       - ".github/workflows/build.yml"
@@ -64,7 +65,7 @@ jobs:
           # The pagepool experiment may build only after source-preflight has
           # passed for this exact commit. The build workflow is intentionally
           # triggered by a separate marker commit; this gate prevents a race.
-          if [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-remote-streaming-ath11k-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-ath11k-recovery-v3-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-kernel-6.18.65" ]; then
+          if [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-remote-streaming-ath11k-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-ath11k-recovery-v3-pagepool" ] || [ "$GITHUB_REF_NAME" = "experiment/jidu6j11-kernel-6.18.65" ] || [ "$GITHUB_REF_NAME" = "fix/mac80211-ns-common-linux-6.18" ]; then
             echo "Waiting for source-preflight on exact SHA $GITHUB_SHA"
             passed=false
             for attempt in $(seq 1 240); do
