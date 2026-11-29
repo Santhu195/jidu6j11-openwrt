@@ -26,9 +26,9 @@ fi
 
 require 'chain qosmate_router_output {' "router output chain"
 require 'type filter hook output priority filter + 10; policy accept;' "router output hook priority"
-require 'oifname $wan meta skuid 853 ip dscp set cs6' "AdGuard IPv4 classification"
-require 'oifname $wan meta skuid 853 ip6 dscp set cs6' "AdGuard IPv6 classification"
-require 'oifname $wan udp dport 123 ip dscp set cs6' "NTP IPv4 classification"
-require 'oifname $wan udp dport 123 ip6 dscp set cs6' "NTP IPv6 classification"
+require 'oifname \$wan meta skuid 853 ip dscp set cs6' "AdGuard IPv4 classification"
+require 'oifname \$wan meta skuid 853 ip6 dscp set cs6' "AdGuard IPv6 classification"
+require 'oifname \$wan udp dport 123 ip dscp set cs6' "NTP IPv4 classification"
+require 'oifname \$wan udp dport 123 ip6 dscp set cs6' "NTP IPv6 classification"
 
 echo "::notice::QoSmate preserves non-QoSmate conntrack bits and classifies AdGuard/NTP output as CS6"

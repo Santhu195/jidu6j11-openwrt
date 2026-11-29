@@ -26,10 +26,10 @@ diff --git a/etc/qosmate.sh b/etc/qosmate.sh
 @@ -1226,2 +1226,9 @@
 +    chain qosmate_router_output {
 +        type filter hook output priority filter + 10; policy accept;
-+        oifname $wan meta skuid 853 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv4"
-+        oifname $wan meta skuid 853 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv6"
-+        oifname $wan udp dport 123 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv4"
-+        oifname $wan udp dport 123 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv6"
++        oifname \$wan meta skuid 853 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv4"
++        oifname \$wan meta skuid 853 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate AdGuard IPv6"
++        oifname \$wan udp dport 123 ip dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv4"
++        oifname \$wan udp dport 123 ip6 dscp set cs6 ct mark set (ct mark & 0xffffff40) | (ip6 dscp & 0x3f) | 0x80 counter comment "QoSmate NTP IPv6"
 +    }
  $(generate_ratelimit_rules)
  }
