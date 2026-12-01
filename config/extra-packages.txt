@@ -34,6 +34,9 @@ kmod-tun
 
 # --- QoSmate / CAKE_MQ ---
 # QoSmate pulls tc-full and its required scheduler, IFB, CTInfo and netem dependencies.
+# kmod-sched supplies sch_fq for TCP pacing; kmod-tcp-bbr installs BBR and its sysctl default.
+kmod-sched
+kmod-tcp-bbr
 qosmate
 luci-app-qosmate
 kmod-sched-core
@@ -60,7 +63,7 @@ htop
 nano
 curl
 iperf3
-ethtool
+ethtool-full
 tcpdump-mini
 iwinfo
 zram-swap
