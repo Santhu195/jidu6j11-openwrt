@@ -61,7 +61,7 @@ GitHub also adds a "Source code" archive to every release. It only holds this re
 ## How the builds work
 
 - The workflow ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs a fast source/patch preflight on every push to `experiment/jidu6611-mainline-gaming`, including commits that do not trigger a firmware build. Preflight checks scripts and package selections, rejects overlay collisions, verifies locked Wi-Fi/BDF files, resolves feeds and package configuration, prepares the Linux kernel patch series, and runs the mac80211 package's prepare target to apply the full ath11k/Wi-Fi patch series. It does **not** compile the kernel or packages and does not create a firmware image. A failed preflight blocks the image-build job. The firmware job performs the actual compilation once. Scheduled and manually dispatched runs also pass through the same gate. The firmware build still runs daily at 02:00 IST (20:30 UTC), or manually from the Actions tab; tick "Build even if nothing changed" to force a build.
-- It first checks whether anything changed: the OpenWrt `main` commit, the device-support PR, or files in this repo (including the pinned external package revisions and local package patches). If not, it skips the build, so you only get a new release when there is something new.
+- It first checks whether anything changed: the OpenWrt `main` commit, the device-support PR, or files in this repo (including the pinned external feed definitions and local package patches). If not, it skips the build, so you only get a new release when there is something new.
 - All six SKUs are built in a single run and published together.
 - OpenWrt source downloads and compiler output use separate reusable caches. Preflight saves only the download cache for the build job; the firmware job restores and updates the compiler cache, so the preflight cannot freeze an older ccache snapshot. Large `build_dir` and `staging_dir` trees are deliberately not cached because they are bulky and can become incompatible when the OpenWrt/kernel revision changes.
 
@@ -72,7 +72,6 @@ GitHub also adds a "Source code" archive to every release. It only holds this re
 config/
   base.diffconfig                    target and the six device profiles
   extra-packages.txt                 extra packages, one per line
-  external-package-pins.env          exact QoSmate backend/frontend commits
 patches/
   openwrt/                           patches for the OpenWrt tree (applied with git am)
   packages/                          patches for packages from the packages feed
@@ -81,9 +80,9 @@ patches/
 bdf/                                 board files, copied into package/firmware/ipq-wifi/src
 files/                               files added to the root filesystem
   etc/uci-defaults/                  first-boot Wi-Fi and router-service defaults
-feeds.conf.default.d/                additional OpenWrt feed snippets
+feeds.conf.default.d/                pinned external package feeds
 scripts/
-  prepare.sh                         clones OpenWrt, applies PRs and patches, checks out pinned packages, sets up feeds and .config
+  prepare.sh                         clones OpenWrt, applies PRs and patches, sets up feeds and .config
   preflight.sh                       validates feeds, package resolution, kernel and mac80211 patch application
   verify-protected-wifi.sh           locks BDF, regulatory and custom Wi-Fi files
   protected-wifi.sha1                approved Git blob hashes for protected Wi-Fi files
@@ -92,7 +91,7 @@ scripts/
 
 ## Customizing or forking
 
-- **Packages:** edit `config/extra-packages.txt`. A leading `-` removes a package that would otherwise be included. The standalone QoSmate backend and LuCI frontend are checked out at the exact commits in `config/external-package-pins.env`; update those pins deliberately and review the resulting package changes.
+- **Packages:** edit `config/extra-packages.txt`. A leading `-` removes a package that would otherwise be included. External feeds are pinned by commit in `feeds.conf.default.d/`; update those pins deliberately and review the resulting package changes.
 - **Patches:** add `git format-patch` files to `patches/openwrt/` (numbered, so the order is clear), or to `patches/ath11k/` for the Wi-Fi driver. Keep them with plain LF line endings: add `*.patch -text` to `.gitattributes` so Git doesn't convert them.
 - **After device support is merged upstream:** clear `PR_NUMBER` at the top of `build.yml`, otherwise the build will continue trying to merge an already-integrated PR.
 - **Local build:** run `scripts/prepare.sh` on a machine with the OpenWrt build dependencies, then `cd openwrt && make download && make -j$(nproc)`.

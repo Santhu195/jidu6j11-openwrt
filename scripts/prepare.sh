@@ -90,51 +90,6 @@ for n in $IWINFO_PRS; do
 done
 echo "::endgroup::"
 
-echo "::group::Fetch pinned standalone QoSmate packages"
-PINS_FILE="$ROOT/config/external-package-pins.env"
-if [ ! -f "$PINS_FILE" ]; then
-  echo "::error::Pinned external package revision file missing: $PINS_FILE"
-  exit 1
-fi
-# This file contains only simple KEY=value assignments maintained in this repository.
-# shellcheck disable=SC1090
-. "$PINS_FILE"
-
-clone_pinned_package() {
-  local name="$1" repository="$2" commit="$3" destination="$4"
-  if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "::error::$name is not pinned to a full 40-character commit SHA"
-    return 1
-  fi
-  if [ -e "$destination" ] || [ -L "$destination" ]; then
-    echo "::error::Refusing to replace existing OpenWrt package path: $destination"
-    return 1
-  fi
-  mkdir -p "$destination"
-  git -C "$destination" init -q
-  git -C "$destination" remote add origin "$repository"
-  git -C "$destination" fetch --depth=1 origin "$commit"
-  git -C "$destination" checkout --detach FETCH_HEAD
-  local actual
-  actual="$(git -C "$destination" rev-parse HEAD)"
-  if [ "$actual" != "$commit" ]; then
-    echo "::error::$name checkout mismatch: expected $commit, got $actual"
-    return 1
-  fi
-  echo "$name pinned at $actual"
-}
-
-clone_pinned_package "QoSmate backend" "$QOSMATE_REPO" "$QOSMATE_COMMIT" package/qosmate
-clone_pinned_package "QoSmate LuCI frontend" "$QOSMATE_LUCI_REPO" "$QOSMATE_LUCI_COMMIT" package/luci-app-qosmate
-
-for p in "$ROOT"/patches/qosmate/*.patch; do
-  [ -f "$p" ] || continue
-  echo "Applying $p to package/qosmate"
-  git -C package/qosmate apply --check "$p"
-  git -C package/qosmate apply "$p"
-done
-echo "::endgroup::"
-
 # Persistent dirs restored/saved by actions/cache
 mkdir -p "$ROOT/cache/dl" "$ROOT/cache/ccache"
 ln -sfn "$ROOT/cache/dl" dl
@@ -155,6 +110,18 @@ for p in "$ROOT"/patches/packages/*.patch; do
   echo "Applying $p to feeds/packages"
   git -C feeds/packages am --3way "$p"
 done
+
+# Apply local packaging fixes to the pinned QoSmate backend feed.
+# Keep these patches separate from OpenWrt/package-feed patches so they are
+# applied only to the exact QoSmate commit declared in feeds.conf.default.d.
+if [ -d feeds/qosmate ]; then
+  for p in "$ROOT"/patches/qosmate/*.patch; do
+    [ -f "$p" ] || continue
+    echo "Applying $p to feeds/qosmate"
+    git -C feeds/qosmate apply --check "$p"
+    git -C feeds/qosmate apply "$p"
+  done
+fi
 
 ./scripts/feeds install -a
 echo "::endgroup::"

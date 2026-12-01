@@ -1,3 +1,3 @@
-# QoSmate repositories contain one OpenWrt package each at repository root, not feed directories.
-# scripts/prepare.sh checks out their exact commits into package/qosmate and
-# package/luci-app-qosmate using config/external-package-pins.env.
+# QoSmate backend and LuCI frontend pinned to reviewed upstream commits.
+src-git qosmate https://github.com/hudra0/qosmate.git^c5078438f8dbac8098f9d08125d4bfdc789d1ac2
+src-git qosmate_luci https://github.com/hudra0/luci-app-qosmate.git^11c6e64f81b1ea83ed1ce45b253535e67f9a30e5

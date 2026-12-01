@@ -74,7 +74,7 @@ expected = {"QOSMATE_REPO", "QOSMATE_COMMIT", "QOSMATE_LUCI_REPO", "QOSMATE_LUCI
 if set(pins) != expected:
     sys.exit("external package pin file must define exactly: " + ", ".join(sorted(expected)))
 for key in ("QOSMATE_REPO", "QOSMATE_LUCI_REPO"):
-    if not re.fullmatch(r"https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\.git", pins[key]):
+    if not re.fullmatch(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git", pins[key]):
         sys.exit(f"invalid pinned repository URL for {key}: {pins[key]}")
 for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
     if not re.fullmatch(r"[0-9a-f]{40}", pins[key]):
@@ -93,7 +93,7 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
             sys.exit(f"patch lacks a mail header: {patch}")
         if b"\r\n" in data:
             sys.exit(f"patch contains CRLF line endings: {patch}")
-        if data and not data.endswith(b"\\n"):
+        if data and not data.endswith(b"\n"):
             sys.exit(f"patch lacks final newline: {patch}")
         if patch.parent.name == "qosmate":
             import subprocess
