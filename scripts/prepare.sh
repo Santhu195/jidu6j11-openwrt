@@ -44,28 +44,40 @@ for p in "$ROOT"/patches/openwrt/*.patch; do
 done
 echo "::endgroup::"
 
-echo "::group::Copy custom BDFs"
-# BDF files live in bdf/ in this repo; the ipq-wifi package expects them in src/
-if [ -d "$ROOT/bdf" ]; then
-  mkdir -p package/firmware/ipq-wifi/src
-  cp -v "$ROOT"/bdf/* package/firmware/ipq-wifi/src/
-fi
+# Overlay only new files or byte-identical files. Never overwrite an upstream
+# file silently: a collision usually means a patch is stale or targets changed.
+copy_overlay_tree() {
+  local source_root="$1" destination_root="$2" label="$3"
+  [ -d "$source_root" ] || return 0
+  mkdir -p "$destination_root"
+  while IFS= read -r -d '' source_file; do
+    local relative_path destination_file
+    relative_path="${source_file#"$source_root"/}"
+    destination_file="$destination_root/$relative_path"
+    mkdir -p "$(dirname "$destination_file")"
+    if [ -e "$destination_file" ] || [ -L "$destination_file" ]; then
+      if [ -f "$destination_file" ] && cmp -s "$source_file" "$destination_file"; then
+        echo "Identical overlay file retained: $label/$relative_path"
+        continue
+      fi
+      echo "::error::Overlay collision ($label): $relative_path already exists with different content"
+      return 1
+    fi
+    cp -p "$source_file" "$destination_file"
+    echo "Added overlay file: $label/$relative_path"
+  done < <(find "$source_root" -type f -print0)
+}
+
+echo "::group::Copy custom BDFs (collision-safe)"
+copy_overlay_tree "$ROOT/bdf" package/firmware/ipq-wifi/src "bdf"
 echo "::endgroup::"
 
-echo "::group::Copy raw files into the tree"
-# tree/ mirrors the OpenWrt root: tree/target/linux/... is copied to target/linux/...
-# Use it for plain kernel patch files, which are applied by the kernel build with patch(1).
-if [ -d "$ROOT/tree" ]; then
-  cp -av "$ROOT/tree/." .
-fi
+echo "::group::Copy kernel/device overlays (collision-safe)"
+copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
 
-echo "::group::Copy ath11k patches"
-# patches/ath11k/*.patch go into the mac80211 package's ath11k patch dir
-mkdir -p package/kernel/mac80211/patches/ath11k
-for p in "$ROOT"/patches/ath11k/*.patch; do
-  cp -v "$p" package/kernel/mac80211/patches/ath11k/
-done
+echo "::group::Copy ath11k patches (collision-safe)"
+copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
 echo "::endgroup::"
 
 echo "::group::Apply open iwinfo PRs"
@@ -115,7 +127,9 @@ fi
 echo "::endgroup::"
 
 if [ -d "$ROOT/files" ]; then
-  cp -r "$ROOT/files" files
+  echo "::group::Copy rootfs overlays (collision-safe)"
+  copy_overlay_tree "$ROOT/files" files "files"
+  echo "::endgroup::"
 fi
 
 echo "::group::Config"

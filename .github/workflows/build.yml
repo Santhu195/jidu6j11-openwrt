@@ -1,6 +1,9 @@
 name: OpenWrt Snapshot Build for Jio AX6000 (JIDU6J11)
 
 on:
+  push:
+    branches:
+      - experiment/jidu6611-mainline-gaming
   workflow_dispatch:
     inputs:
       force:
@@ -9,6 +12,10 @@ on:
         default: false
   schedule:
     - cron: "30 20 * * *" # 02:00 IST, daily
+
+concurrency:
+  group: jidu6611-openwrt-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -25,7 +32,50 @@ env:
   KEEP_RELEASES: "7"
 
 jobs:
+  preflight:
+    name: Source, kernel and package preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
+      - name: Install OpenWrt build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gettext git \
+            libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
+            unzip zlib1g-dev file wget libelf-dev ccache tree
+
+      - name: Restore download/compiler caches
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            cache/dl
+            cache/ccache
+          key: build-cache-${{ github.run_id }}
+          restore-keys: build-cache-
+
+      - name: Run source, kernel and package preflight
+        run: bash scripts/preflight.sh
+
+      - name: Save preflight caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            cache/dl
+            cache/ccache
+          key: build-cache-${{ github.run_id }}
+
   check:
+
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
@@ -49,7 +99,7 @@ jobs:
           for n in $IWINFO_PRS; do
             iw="$iw $(git ls-remote https://github.com/openwrt/iwinfo "refs/pull/$n/head" | cut -f1)"
           done
-          own=$(git ls-tree -r HEAD -- config patches tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
+          own=$(git ls-tree -r HEAD -- .github/workflows config patches tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
           hash=$(echo "$up $pr $iw $own" | sha256sum | cut -c1-16)
 
           last=$(gh release view --json body -q .body 2>/dev/null | grep -oP 'Build-Hash: \K\w+' || true)
@@ -63,8 +113,8 @@ jobs:
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: check
-    if: needs.check.outputs.build == 'true'
+    needs: [preflight, check]
+    if: needs.preflight.result == 'success' && needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
 
