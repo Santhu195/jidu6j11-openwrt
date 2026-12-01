@@ -117,6 +117,10 @@ step "Apply the complete Linux kernel patch series"
 make target/linux/prepare -j1 V=s
 endstep
 
+step "Compile the kernel and selected kernel modules"
+make target/linux/compile -j"$(nproc)" V=s
+endstep
+
 step "Compile all directly changed user-space packages"
 make package/network/config/netifd/compile -j2 V=s
 make package/feeds/qosmate/qosmate/compile -j2 V=s
