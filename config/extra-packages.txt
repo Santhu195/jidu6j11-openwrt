@@ -26,11 +26,20 @@ kmod-usb-net-rtl8152
 kmod-usb-net-asix-ax88179
 kmod-usb-net-ipheth
 
-# --- Network kmods ---
+# --- Router services ---
+adguardhome
+tailscale
 kmod-wireguard
 kmod-tun
-kmod-zram
-kmod-nat46
+
+# --- QoSmate / CAKE_MQ ---
+# QoSmate pulls tc-full and its required scheduler, IFB, CTInfo and netem dependencies.
+qosmate
+luci-app-qosmate
+kmod-sched-core
+kmod-sched-cake
+kmod-ifb
+ip-full
 
 # --- IPv4/IPv6 transition (464XLAT) ---
 464xlat
@@ -38,32 +47,21 @@ luci-proto-ipv6
 
 # --- Web UI and certificates ---
 luci
+luci-ssl
 ca-bundle
 
-# --- SQM / CAKE (FEAT-1, repo issue #1). Installed but DISABLED by default:
-# sqm-scripts ships its only queue with enabled '0'; see files/etc/uci-defaults/80-sqm-wan.
-kmod-sched-core             # tc qdisc/classifier/action core (ingress qdisc, u32, act_mirred)
-kmod-sched-cake             # CAKE shaper
-kmod-ifb                    # IFB device so CAKE can shape WAN ingress (download)
-tc-tiny                     # tc binary; enough for sqm-scripts (no bpf/xtables), smallest tc variant
-sqm-scripts                 # SQM framework (/etc/config/sqm, init script, hotplug)
-luci-app-sqm                # LuCI page: Network > SQM QoS
-
-
 # --- Wi-Fi security (FEAT-2) ---
-# Full mbedTLS wpad replaces the target default wpad-basic-mbedtls. Same TLS
-# library (no new libs). Adds 802.11v (WNM/BSS transition), WPA2/3-Enterprise
-# (EAP/RADIUS), 802.11s mesh, DPP. Basic already has WPA3-SAE, OWE, 11r, 11w, 11k.
+# Full mbedTLS wpad replaces the target default wpad-basic-mbedtls.
 -wpad-basic-mbedtls
 wpad-mbedtls
 
-# --- Tools ---
+# --- Diagnostics and tools ---
 htop
 nano
 curl
 iperf3
 ethtool
-ip-full
-zram-swap
 tcpdump-mini
+iwinfo
+zram-swap
 usteer

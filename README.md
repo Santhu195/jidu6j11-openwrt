@@ -49,15 +49,16 @@ GitHub also adds a "Source code" archive to every release. It only holds this re
 
 - **OpenWrt `main` with device support merged in.** The Jio AX6000 isn't in official snapshots yet, so each build merges [PR #26498](https://github.com/openwrt/openwrt/pull/26498) on top of the current `main`. This goes away once the PR is merged upstream.
 - **Custom Wi-Fi board data and driver patches.** Board files in `bdf/` are copied into the `ipq-wifi` package, and ath11k patches in `patches/ath11k/` are added to the mac80211 package. These are changes that can't go upstream or aren't merged yet.
-- **iwinfo [PR #51](https://github.com/openwrt/iwinfo/pull/51).** It's downloaded and applied at build time. It adds the IPQ9574 device ID.
+- **iwinfo support.** The IPQ9574 device-ID change from [iwinfo PR #51](https://github.com/openwrt/iwinfo/pull/51) has merged upstream (November 8, 2026), so no separate iwinfo patch is downloaded or applied.
 - **Patched Wi-Fi regulatory domain.** A custom ath11k patch provides a merged FCC regulatory domain, enabling up to 30 dBm transmit power across supported 5 GHz channels and channel widths.
 - **Wi-Fi enabled by default.** A `uci-defaults` script automatically enables all configured Wi-Fi radios and interfaces on first boot.
-- **Extra packages.** USB storage and network support, common filesystems, VPN and traffic-shaping tools, a few LuCI apps and handy command-line tools are built into the image. The current list is in [`config/extra-packages.txt`](config/extra-packages.txt). Kernel modules that aren't in the image can't be installed later, because there is no package feed for these builds yet.
+- **Router services and QoS.** AdGuard Home and Tailscale are included, alongside QoSmate and its LuCI frontend. QoSmate is the sole default QoS manager and is configured for CAKE with CAKE_MQ when the WAN device exposes multiple TX queues. Its autorate daemon and helper scripts are packaged locally but autorate remains disabled until explicitly configured. SQM and QoSify are not selected, so competing QoS managers are not started.
+- **Extra packages.** USB storage and network support, common filesystems, VPN and traffic-shaping dependencies, and diagnostic command-line tools are built into the image. The current list is in [`config/extra-packages.txt`](config/extra-packages.txt). Kernel modules that aren't in the image can't be installed later, because there is no package feed for these builds yet.
 
 ## How the builds work
 
 - The workflow ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs daily at 02:00 IST (20:30 UTC) and can also be started by hand from the Actions tab. Tick "Build even if nothing changed" to force a build.
-- It first checks whether anything changed: the OpenWrt `main` commit, the device-support PR, the iwinfo PR, or files in this repo. If not, it skips the build, so you only get a new release when there is something new.
+- It first checks whether anything changed: the OpenWrt `main` commit, the device-support PR, or files in this repo (including the pinned external feed definitions and local package patches). If not, it skips the build, so you only get a new release when there is something new.
 - All six SKUs are built in a single run and published together.
 - Downloads and compiler output are cached between runs to keep builds fast.
 
@@ -82,9 +83,9 @@ scripts/
 
 ## Customizing or forking
 
-- **Packages:** edit `config/extra-packages.txt`. A leading `-` removes a package that would otherwise be included.
+- **Packages:** edit `config/extra-packages.txt`. A leading `-` removes a package that would otherwise be included. External feeds are pinned by commit in `feeds.conf.default.d/`; update those pins deliberately and review the resulting package changes.
 - **Patches:** add `git format-patch` files to `patches/openwrt/` (numbered, so the order is clear), or to `patches/ath11k/` for the Wi-Fi driver. Keep them with plain LF line endings: add `*.patch -text` to `.gitattributes` so Git doesn't convert them.
-- **After a PR is merged upstream:** clear `PR_NUMBER` (device support) or `IWINFO_PRS` (iwinfo) at the top of `build.yml`, otherwise the patch may fail because the change is already there.
+- **After device support is merged upstream:** clear `PR_NUMBER` at the top of `build.yml`, otherwise the build will continue trying to merge an already-integrated PR.
 - **Local build:** run `scripts/prepare.sh` on a machine with the OpenWrt build dependencies, then `cd openwrt && make download && make -j$(nproc)`.
 
 ## Help get this merged upstream

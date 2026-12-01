@@ -99,6 +99,18 @@ for p in "$ROOT"/patches/packages/*.patch; do
   git -C feeds/packages am --3way "$p"
 done
 
+# Apply local packaging fixes to the pinned QoSmate backend feed.
+# Keep these patches separate from OpenWrt/package-feed patches so they are
+# applied only to the exact QoSmate commit declared in feeds.conf.default.d.
+if [ -d feeds/qosmate ]; then
+  for p in "$ROOT"/patches/qosmate/*.patch; do
+    [ -f "$p" ] || continue
+    echo "Applying $p to feeds/qosmate"
+    git -C feeds/qosmate apply --check "$p"
+    git -C feeds/qosmate apply "$p"
+  done
+fi
+
 ./scripts/feeds install -a
 echo "::endgroup::"
 
