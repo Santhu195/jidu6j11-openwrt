@@ -248,6 +248,7 @@ jobs:
         tag="snapshot-$(date -u +%Y%m%d)"
         gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
         gh release create "$tag" out/* \
+          --target "$GITHUB_SHA" \
           --title "Snapshot $(date -u +%Y-%m-%d)" \
           --notes-file release-notes.md
 
