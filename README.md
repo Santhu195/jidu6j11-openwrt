@@ -72,10 +72,12 @@ config/
 patches/
   openwrt/                           patches for the OpenWrt tree (applied with git am)
   packages/                          patches for packages from the packages feed
+  qosmate/                           packaging fixes for the pinned QoSmate backend
   ath11k/                            copied into package/kernel/mac80211/patches/ath11k
 bdf/                                 board files, copied into package/firmware/ipq-wifi/src
 files/                               files added to the root filesystem
-feeds.conf.default.d/                extra package feeds
+  etc/uci-defaults/                  first-boot Wi-Fi and router-service defaults
+feeds.conf.default.d/                pinned external package feeds
 scripts/
   prepare.sh                         clones OpenWrt, applies PRs and patches, sets up feeds and .config
   gen-release-notes.sh               generates the release notes
