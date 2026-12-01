@@ -132,7 +132,7 @@ for label, directory in directories.items():
                 sys.exit(message)
             # The inherited ath11k patch directory already contains upstream
             # and local patches with repeated numeric prefixes. Preserve their
-            # established filenames/order; the actual mac80211 package build
+            # established filenames/order; the mac80211 package prepare step
             # below is the authoritative patch-application check.
             print("WARNING: " + message)
         else:
@@ -141,30 +141,18 @@ for label, directory in directories.items():
 PY
 endstep
 
-step "Download kernel and selected package sources"
-make download -j8
-endstep
-
-step "Apply the complete Linux kernel patch series"
+step "Prepare and apply the complete Linux kernel patch series"
+# This extracts and patches the kernel source tree but does not compile it.
 make target/linux/prepare -j1 V=s
 endstep
 
-step "Compile the kernel and selected kernel modules"
-make target/linux/compile -j"$(nproc)" V=s
-endstep
-
-step "Compile kernel Wi-Fi and all newly added service/QoS packages"
-make package/kernel/mac80211/compile -j2 V=s
-make package/network/config/netifd/compile -j2 V=s
-make package/feeds/qosmate/qosmate/compile -j2 V=s
-make package/feeds/qosmate_luci/luci-app-qosmate/compile -j2 V=s
-make package/feeds/packages/adguardhome/compile -j2 V=s
-make package/feeds/packages/tailscale/compile -j2 V=s
-make package/network/utils/ethtool/compile -j2 V=s
+step "Apply ath11k/mac80211 patches without compiling the package"
+# Package prepare applies the full upstream and custom Wi-Fi patch series.
+make package/kernel/mac80211/prepare -j1 V=s
 endstep
 
 step "Final protected-file audit"
 cd "$ROOT"
 scripts/verify-protected-wifi.sh
-echo "PRE-FLIGHT PASSED: source patches, kernel patch series, package resolution, device profiles and changed package builds."
+echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
 endstep

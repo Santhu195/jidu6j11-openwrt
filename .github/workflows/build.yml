@@ -33,9 +33,9 @@ env:
 
 jobs:
   preflight:
-    name: Source, kernel and package preflight
+    name: Source, kernel and package-patch preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -53,26 +53,23 @@ jobs:
             libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
             unzip zlib1g-dev file wget libelf-dev ccache tree
 
-      - name: Restore download/compiler caches
+      - name: Restore OpenWrt download cache
         uses: actions/cache/restore@v4
         with:
-          path: |
-            cache/dl
-            cache/ccache
-          key: build-cache-${{ github.run_id }}
-          restore-keys: build-cache-
+          path: cache/dl
+          key: openwrt-dl-${{ github.run_id }}-preflight
+          restore-keys: |
+            openwrt-dl-
 
-      - name: Run source, kernel and package preflight
+      - name: Run fast source, kernel and package-patch preflight
         run: bash scripts/preflight.sh
 
-      - name: Save preflight caches
+      - name: Save OpenWrt download cache for the build job
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: |
-            cache/dl
-            cache/ccache
-          key: build-cache-${{ github.run_id }}
+          path: cache/dl
+          key: openwrt-dl-${{ github.run_id }}-preflight
 
   check:
 
@@ -135,14 +132,21 @@ jobs:
           libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
           unzip zlib1g-dev file wget libelf-dev ccache tree
 
-    - name: Restore caches
+    - name: Restore OpenWrt download cache
       uses: actions/cache/restore@v4
       with:
-        path: |
-          cache/dl
-          cache/ccache
-        key: build-cache-${{ github.run_id }}
-        restore-keys: build-cache-
+        path: cache/dl
+        key: openwrt-dl-${{ github.run_id }}-preflight
+        restore-keys: |
+          openwrt-dl-
+
+    - name: Restore compiler cache
+      uses: actions/cache/restore@v4
+      with:
+        path: cache/ccache
+        key: ccache-${{ github.run_id }}
+        restore-keys: |
+          ccache-
 
     - name: Prepare tree
       run: bash scripts/prepare.sh
@@ -155,14 +159,19 @@ jobs:
       working-directory: openwrt
       run: make -j"$(($(nproc) + 1))" || make -j1 V=s
 
-    - name: Save caches
+    - name: Save OpenWrt download cache
       if: always()
       uses: actions/cache/save@v4
       with:
-        path: |
-          cache/dl
-          cache/ccache
-        key: build-cache-${{ github.run_id }}
+        path: cache/dl
+        key: openwrt-dl-${{ github.run_id }}-build
+
+    - name: Save compiler cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: cache/ccache
+        key: ccache-${{ github.run_id }}
 
     - name: Build Summary
       if: always()
