@@ -58,15 +58,27 @@ for forbidden in ("sqm-scripts", "luci-app-sqm", "qosify", "tc-tiny"):
     if forbidden in selected:
         sys.exit(f"conflicting/obsolete package still selected: {forbidden}")
 
-feed_file = root / "feeds.conf.default.d/10-qosmate"
-if not feed_file.exists():
-    sys.exit("pinned QoSmate feed definition missing")
-for line in feed_file.read_text().splitlines():
+pin_file = root / "config/external-package-pins.env"
+if not pin_file.exists():
+    sys.exit("pinned external package revisions missing")
+pins = {}
+for line in pin_file.read_text().splitlines():
     line = line.strip()
     if not line or line.startswith("#"):
         continue
-    if not re.match(r"^src-git\s+\S+\s+https://[^\s]+\.git\^[0-9a-f]{40}$", line):
-        sys.exit(f"external feed is not pinned to a full commit SHA: {line}")
+    if "=" not in line:
+        sys.exit(f"invalid external package pin: {line}")
+    key, value = line.split("=", 1)
+    pins[key.strip()] = value.strip()
+expected = {"QOSMATE_REPO", "QOSMATE_COMMIT", "QOSMATE_LUCI_REPO", "QOSMATE_LUCI_COMMIT"}
+if set(pins) != expected:
+    sys.exit("external package pin file must define exactly: " + ", ".join(sorted(expected)))
+for key in ("QOSMATE_REPO", "QOSMATE_LUCI_REPO"):
+    if not re.fullmatch(r"https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\.git", pins[key]):
+        sys.exit(f"invalid pinned repository URL for {key}: {pins[key]}")
+for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
+    if not re.fullmatch(r"[0-9a-f]{40}", pins[key]):
+        sys.exit(f"{key} must be a full 40-character commit SHA")
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
                   root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18"):
@@ -81,10 +93,18 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
             sys.exit(f"patch lacks a mail header: {patch}")
         if b"\r\n" in data:
             sys.exit(f"patch contains CRLF line endings: {patch}")
-        if data and not data.endswith(b"\n"):
+        if data and not data.endswith(b"\\n"):
             sys.exit(f"patch lacks final newline: {patch}")
+        if patch.parent.name == "qosmate":
+            import subprocess
+            result = subprocess.run(
+                ["git", "apply", "--numstat", str(patch)],
+                text=True, capture_output=True
+            )
+            if result.returncode:
+                sys.exit(f"malformed QoSmate patch {patch}: {result.stderr.strip()}")
 
-print("Package selections and pinned feeds look consistent.")
+print("Package selections and pinned standalone package commits look consistent.")
 print("Local patches have mail headers and LF line endings.")
 PY
 endstep
