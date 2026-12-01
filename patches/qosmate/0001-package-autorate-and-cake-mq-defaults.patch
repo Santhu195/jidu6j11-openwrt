@@ -8,9 +8,9 @@ upstream source tree. The service remains disabled by the UCI default.
 Also declare the runtime utilities used by the backend.
 
 ---
- Makefile          |  7 ++++++-
+ Makefile           | 5 ++++-
  etc/config/qosmate | 10 +++++-----
- 2 files changed, 11 insertions(+), 6 deletions(-)
+ 2 files changed, 9 insertions(+), 6 deletions(-)
 
 diff --git a/Makefile b/Makefile
 index 0000000..0000000 100644
@@ -23,7 +23,7 @@ index 0000000..0000000 100644
 -  DEPENDS:=+kmod-sched +ip-full +kmod-veth +tc-full +kmod-netem +kmod-sched-ctinfo +kmod-ifb +kmod-sched-cake +kmod-sched-red
 +  DEPENDS:=+kmod-sched +ip-full +kmod-veth +tc-full +kmod-netem +kmod-sched-ctinfo +kmod-ifb +kmod-sched-cake +kmod-sched-red +jq +coreutils-sleep
  endef
-@@ -31,10 +31,14 @@ define Package/qosmate/install
+@@ -31,11 +31,14 @@ define Package/qosmate/install
  	$(INSTALL_DIR) $(1)/etc
  	$(INSTALL_DIR) $(1)/etc/init.d
  	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
