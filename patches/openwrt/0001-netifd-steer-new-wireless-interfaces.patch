@@ -1,0 +1,58 @@
+From 81b5be5964591d9755dd25c5837f74d7fecccb8a Mon Sep 17 00:00:00 2001
+From: Christopher Griffin <christophergriffin05@gmail.com>
+Date: Thu, 12 Nov 2026 00:36:58 +0000
+Subject: [PATCH] netifd: packet steering: steer wireless interfaces made
+ after boot
+
+The packet_steering service applies steering when it starts and when it
+is reloaded, and it is reloaded on netifd interface events. Creating a
+wireless interface raises none: a radio brought up after boot, or
+restarted by a Wi-Fi reload, gets new netdevs that stay unsteered until
+the next interface event.
+
+Reload the service, if it is enabled, from a net hotplug script when a
+wlan netdev is added, 3 seconds later and once for the interfaces a
+radio brings up together.
+
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
+---
+ package/network/config/netifd/Makefile                 | 2 +-
+ .../config/netifd/files/etc/hotplug.d/net/20-packet-steering | 18 ++++++++++++++++++
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/package/network/config/netifd/Makefile b/package/network/config/netifd/Makefile
+--- a/package/network/config/netifd/Makefile
++++ b/package/network/config/netifd/Makefile
+@@ -1,7 +1,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=netifd
+-PKG_RELEASE:=1
++PKG_RELEASE:=2
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=$(PROJECT_GIT)/project/netifd.git
+diff --git a/package/network/config/netifd/files/etc/hotplug.d/net/20-packet-steering b/package/network/config/netifd/files/etc/hotplug.d/net/20-packet-steering
+new file mode 100755
+--- /dev/null
++++ b/package/network/config/netifd/files/etc/hotplug.d/net/20-packet-steering
+@@ -0,0 +1,18 @@
++#!/bin/sh
++# A wireless interface made after boot has no receive packet steering until
++# the next interface event: apply it now. One run covers the interfaces a
++# radio brings up together.
++
++[ "$ACTION" = add ] && [ "$DEVTYPE" = wlan ] || exit 0
++[ -x /etc/init.d/packet_steering ] || exit 0
++/etc/init.d/packet_steering enabled || exit 0
++
++PENDING=/var/run/packet-steering.pending
++[ -e "$PENDING" ] && exit 0
++touch "$PENDING"
++
++(
++	sleep 3
++	rm -f "$PENDING"
++	/etc/init.d/packet_steering reload
++) &

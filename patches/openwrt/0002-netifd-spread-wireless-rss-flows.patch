@@ -1,0 +1,68 @@
+From 72bd8c243fcaaf6c4f2cbf253bb42dfa078086ed Mon Sep 17 00:00:00 2001
+From: Christopher Griffin <christophergriffin05@gmail.com>
+Date: Thu, 12 Nov 2026 00:36:58 +0000
+Subject: [PATCH] netifd: packet steering: spread wireless RSS flows over
+ every CPU
+
+A wireless device with receive-side scaling (ath11k: one receive ring
+and interrupt per CPU) is left without receive packet steering, on the
+grounds that its rings already spread the load. But each ring carries
+whole flows, so the driver, mac80211 and forwarding work of a flow all
+run on one CPU, and the device can hash every flow of a station onto
+one ring.
+
+Arista C-360 (IPQ8074, QCN9074 6 GHz 160 MHz), one 2x2 HE station
+uploading four TCP flows:
+
+- all four flows on one ring: 1,015 Mbit/s with that ring's CPU at 98%
+  softirq and the others at 20 to 30%;
+- flows on three rings, steering switched on in mid-run (same flows):
+  1,482 to 1,727 Mbit/s (+17%), hottest CPU 81% to 73%, no backlog
+  drops. With steering on from the start: 1,641 Mbit/s.
+
+Download is unchanged by it (1,584 to 1,566 in mid-run, noise), since
+only ACKs arrive over the radio. Steering the ethernet side as well
+gained nothing (+1 to +3.5%) and dropped packets at the backlog, so
+ethernet devices with a queue per CPU stay as they are.
+
+Give such a wireless device every CPU as its steering mask. A device
+whose interrupts sit on only some CPUs keeps the existing rule (the
+other CPUs).
+
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
+---
+ package/network/config/netifd/Makefile                         | 2 +-
+ package/network/config/netifd/files/usr/libexec/network/packet-steering.uc | 7 +++++++
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/package/network/config/netifd/Makefile b/package/network/config/netifd/Makefile
+--- a/package/network/config/netifd/Makefile
++++ b/package/network/config/netifd/Makefile
+@@ -1,7 +1,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=netifd
+-PKG_RELEASE:=2
++PKG_RELEASE:=3
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=$(PROJECT_GIT)/project/netifd.git
+diff --git a/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc b/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc
+--- a/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc
++++ b/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc
+@@ -357,6 +357,13 @@ function assign_dev_cpu(dev) {
+ 		if (all_cpus)
+ 			cpu = -1;
+ 		else if (rps_cpus)
+ 			cpu = rps_cpus;
++		else if (hw_spread && dev.rss)
++			// A receive ring of a wireless device carries whole
++			// flows, and the driver, mac80211 and forwarding work of
++			// a flow all run on that ring's CPU. The device can also
++			// hash every flow of a station onto one ring. Let the
++			// stack half of the work go to any CPU.
++			cpu = -1;
+ 		else if (!hw_spread)
+ 			cpu = get_next_cpu(rx_weight, dev.napi_cpu);
+ 		for (let netdev in dev.netdev)
