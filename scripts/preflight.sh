@@ -109,6 +109,30 @@ if grep -q '^CONFIG_PACKAGE_\(sqm-scripts\|luci-app-sqm\|qosify\|tc-tiny\)=y$' .
 fi
 endstep
 
+step "Check resolved kernel and ath11k patch-series numbering"
+python3 - <<'PY'
+from pathlib import Path
+import sys
+
+directories = {
+    "Qualcomm kernel": Path("target/linux/qualcommbe/patches-6.18"),
+    "ath11k/mac80211": Path("package/kernel/mac80211/patches/ath11k"),
+}
+for label, directory in directories.items():
+    if not directory.is_dir():
+        sys.exit(f"{label} patch directory missing: {directory}")
+    seen = {}
+    for patch in sorted(directory.glob("*.patch")):
+        prefix = patch.name[:4]
+        if not prefix.isdigit():
+            continue
+        if prefix in seen:
+            sys.exit(f"{label} patch series number collision {prefix}: {seen[prefix]} and {patch.name}")
+        seen[prefix] = patch.name
+    print(f"{label}: {len(seen)} uniquely numbered patches")
+PY
+endstep
+
 step "Download kernel and selected package sources"
 make download -j8
 endstep
@@ -121,10 +145,13 @@ step "Compile the kernel and selected kernel modules"
 make target/linux/compile -j"$(nproc)" V=s
 endstep
 
-step "Compile all directly changed user-space packages"
+step "Compile kernel Wi-Fi and all newly added service/QoS packages"
+make package/kernel/mac80211/compile -j2 V=s
 make package/network/config/netifd/compile -j2 V=s
 make package/feeds/qosmate/qosmate/compile -j2 V=s
 make package/feeds/qosmate_luci/luci-app-qosmate/compile -j2 V=s
+make package/feeds/packages/adguardhome/compile -j2 V=s
+make package/feeds/packages/tailscale/compile -j2 V=s
 make package/network/utils/ethtool/compile -j2 V=s
 endstep
 

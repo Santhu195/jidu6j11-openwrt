@@ -35,7 +35,7 @@ jobs:
   preflight:
     name: Source, kernel and package preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 150
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,6 +75,7 @@ jobs:
           key: build-cache-${{ github.run_id }}
 
   check:
+
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
