@@ -39,15 +39,18 @@ trap 'rm -f "$temporary"' EXIT
 tar --zstd -xOf "$ARCHIVE" "$member" > "$temporary"
 
 status="$(python3 - "$temporary" <<'PY'
-import sys
+import re, sys
 from pathlib import Path
 
 source = Path(sys.argv[1]).read_text(errors="replace")
-start = source.find("ath11k_dp_rx_msdu_coalesce(")
-if start < 0:
-    raise SystemExit("ERROR: coalesce function not found in pinned source")
+match = re.search(
+    r"static\\s+int\\s+ath11k_dp_rx_msdu_coalesce\\s*\\(", source
+)
+if not match:
+    raise SystemExit("ERROR: coalesce function definition not found in pinned source")
 
-brace = source.find("{", start)
+start = match.start()
+brace = source.find("{", match.end())
 if brace < 0:
     raise SystemExit("ERROR: function opening brace not found")
 depth = 0
@@ -64,17 +67,29 @@ if end is None:
     raise SystemExit("ERROR: could not delimit coalesce function")
 
 function = source[start:end]
-loop = function.find("while ((skb = __skb_dequeue(msdu_list))")
+
+# There are two dequeue loops: the first frees queued buffers on an
+# allocation-error path; the second performs the coalescing copy and is the
+# loop relevant to CVE/UAF #24658. Anchor on rem_len to avoid classifying the
+# cleanup loop and falsely concluding the normal loop still dereferences RXCB.
+anchor = function.find("rem_len = msdu_len - buf_first_len;")
+if anchor < 0:
+    raise SystemExit("ERROR: coalesce rem_len anchor missing; manual review required")
+loop = function.find("while ((skb = __skb_dequeue(msdu_list))", anchor)
 if loop < 0:
-    raise SystemExit("ERROR: coalesce loop shape changed; manual review required")
+    raise SystemExit("ERROR: normal coalesce loop shape changed; manual review required")
 free = function.find("dev_kfree_skb_any(skb);", loop)
 if free < 0:
-    raise SystemExit("ERROR: skb free site not found in coalesce loop")
+    raise SystemExit("ERROR: skb free site not found in normal coalesce loop")
 
 before_free = function[loop:free]
 after_free = function[free:]
-cached_before_free = "is_continuation = rxcb->is_continuation;" in before_free
-cached_value_used_after = "if (!is_continuation)" in after_free
+cached_before_free = bool(re.search(
+    r"\\bis_continuation\\s*=\\s*rxcb->is_continuation\\s*;", before_free
+))
+cached_value_used_after = bool(re.search(
+    r"if\\s*\\(\\s*!is_continuation\\s*\\)", after_free
+))
 stale_control_block_read_after = "rxcb->is_continuation" in after_free
 
 if cached_before_free and cached_value_used_after and not stale_control_block_read_after:
