@@ -1,0 +1,22 @@
+#!/bin/sh
+# Preserve the known-good non-secret settings from the freshly installed router.
+# This runs once from /etc/uci-defaults; subsequent user edits remain persistent.
+
+# Match the live router: leave packet steering and software/hardware flow offload off.
+uci -q set network.globals.packet_steering='0'
+uci -q set network.wan6.iface_464xlat='0'
+uci -q set firewall.@defaults[0].flow_offloading='0'
+uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+
+# Preserve the live AdGuard Home garbage-collection and memory limits.
+uci -q set adguardhome.config.gc='50'
+uci -q set adguardhome.config.memlimit='67108864'
+
+uci -q commit network
+uci -q commit firewall
+uci -q commit adguardhome
+
+# Do not allow the generic packet-steering init service to override the chosen policy.
+[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering disable
+
+exit 0

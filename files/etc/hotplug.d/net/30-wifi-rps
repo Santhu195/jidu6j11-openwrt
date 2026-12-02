@@ -1,0 +1,16 @@
+#!/bin/sh
+# Preserve the live Wi-Fi RPS and IFB XPS queue distribution.
+if [ "$ACTION" = "add" ]; then
+    case "$INTERFACE" in
+        phy*-ap*)
+            [ -f "/sys/class/net/$INTERFACE/queues/rx-0/rps_cpus" ] && \
+                echo f > "/sys/class/net/$INTERFACE/queues/rx-0/rps_cpus"
+            ;;
+        ifb-wan)
+            for q in 0 1 2 3; do
+                [ -f "/sys/class/net/ifb-wan/queues/tx-$q/xps_cpus" ] && \
+                    echo $((1 << q)) > "/sys/class/net/ifb-wan/queues/tx-$q/xps_cpus"
+            done
+            ;;
+    esac
+fi

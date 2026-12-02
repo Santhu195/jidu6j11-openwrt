@@ -33,16 +33,28 @@ kmod-wireguard
 kmod-tun
 
 # --- QoSmate / CAKE_MQ ---
-# QoSmate pulls tc-full and its required scheduler, IFB, CTInfo and netem dependencies.
-# kmod-sched supplies sch_fq for TCP pacing; kmod-tcp-bbr installs BBR and its sysctl default.
+# Match the live router's installed QoSmate runtime and support packages.
+# Keep SQM and QoSify out: QoSmate is the only traffic shaper in this image.
 kmod-sched
 kmod-tcp-bbr
 qosmate
 luci-app-qosmate
 kmod-sched-core
 kmod-sched-cake
+kmod-sched-ctinfo
 kmod-ifb
+kmod-veth
+kmod-netem
+kmod-sched-red
 ip-full
+tc-full
+jq
+coreutils-sleep
+luci-lib-jsonc
+lua
+-sqm-scripts
+-luci-app-sqm
+-qosify
 
 # --- IPv4/IPv6 transition (464XLAT) ---
 464xlat
