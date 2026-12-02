@@ -84,8 +84,8 @@ echo "::group::Copy kernel/device overlays (collision-safe)"
 copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
 
-# Build 2 CAKE_MQ patches are copied only for an explicit, staged workflow input.
-"$ROOT/scripts/apply-cake-mq-stage.sh"
+# Apply the selected CAKE_MQ stage; the workflow defaults to the combined Build 1 + Build 2 benchmark set.
+bash "$ROOT/scripts/apply-cake-mq-stage.sh"
 
 echo "::group::Copy ath11k patches (collision-safe)"
 copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
