@@ -44,7 +44,7 @@ from pathlib import Path
 
 source = Path(sys.argv[1]).read_text(errors="replace")
 match = re.search(
-    r"static\\s+int\\s+ath11k_dp_rx_msdu_coalesce\\s*\\(", source
+    r"static\s+int\s+ath11k_dp_rx_msdu_coalesce\s*\(", source
 )
 if not match:
     raise SystemExit("ERROR: coalesce function definition not found in pinned source")
@@ -85,10 +85,10 @@ if free < 0:
 before_free = function[loop:free]
 after_free = function[free:]
 cached_before_free = bool(re.search(
-    r"\\bis_continuation\\s*=\\s*rxcb->is_continuation\\s*;", before_free
+    r"\bis_continuation\s*=\s*rxcb->is_continuation\s*;", before_free
 ))
 cached_value_used_after = bool(re.search(
-    r"if\\s*\\(\\s*!is_continuation\\s*\\)", after_free
+    r"if\s*\(\s*!is_continuation\s*\)", after_free
 ))
 stale_control_block_read_after = "rxcb->is_continuation" in after_free
 
