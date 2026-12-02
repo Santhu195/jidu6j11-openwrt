@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OPENWRT="$ROOT/openwrt"
-STAGE=cake-benchmark
+STAGE=cake-730-all
 if printenv CAKE_MQ_STAGE >/dev/null 2>&1; then
   STAGE="$(printenv CAKE_MQ_STAGE)"
 fi
@@ -76,6 +76,14 @@ case "$STAGE" in
   cake-730-04)
     copy_base
     copy_benchmark
+    copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
+    ;;
+  cake-730-all)
+    copy_base
+    copy_benchmark
+    copy_patch "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch" "target/linux/generic/pending-6.18"
+    copy_patch "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch" "target/linux/generic/pending-6.18"
+    copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
     copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
     ;;
   *)

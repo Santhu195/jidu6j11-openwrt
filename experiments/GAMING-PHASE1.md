@@ -2,7 +2,7 @@
 
 Branch: experiment/gaming-phase1  
 Base commit: 9cf612423516ca5e360604bd9cceac473dfb4a20  
-Default stage: CAKE_MQ_STAGE=cake-benchmark
+Default stage: CAKE_MQ_STAGE=cake-730-all
 
 This branch carries the stability baseline and the staged CAKE_MQ experiment plan in one place. Build 3 is audit-only and is not integrated.
 
@@ -30,7 +30,7 @@ The upstream #27102 report notes that the workaround has not yet been run-tested
 
 ## Build 2 — staged CAKE_MQ performance wave
 
-The exact selected #27039 patch files are stored under experiments/cake-mq. They are not applied by default. Choose a stage through the workflow-dispatch input cake_mq_stage. Every stage is built as a separate comparison against Build 1.
+The exact selected #27039 patch files are stored under experiments/cake-mq. The default stage is cake-730-all, which combines Build 1, the Build 2 benchmark set and all four 730 patches into one firmware build for a single-device test. The individual stages remain available for later isolation if results need attribution.
 
 | Stage | Additional CAKE_MQ patches |
 |---|---|
@@ -40,8 +40,9 @@ The exact selected #27039 patch files are stored under experiments/cake-mq. They
 | cake-730-02 | cake-benchmark set plus 730-02 only |
 | cake-730-03 | cake-benchmark set plus 730-03 only |
 | cake-730-04 | cake-benchmark set plus 730-04 only |
+| cake-730-all | cake-benchmark set plus 730-01, 730-02, 730-03 and 730-04 |
 
-701-04 corrects cake_mq tin selection for forwarded IPv4 traffic with skb priority, relevant to diffserv4. Patch 729 fixes the RCU read-side annotation for sibling access. Patches 708 and 709 are added only at the benchmark stage. Each 730 patch is tested alone on top of that stage so timer slack, flow-quantum dithering, short GSO aggregates and active-flow dissection are independently measurable.
+701-04 corrects cake_mq tin selection for forwarded IPv4 traffic with skb priority, relevant to diffserv4. Patch 729 fixes the RCU read-side annotation for sibling access. Patches 708 and 709 are added only at the benchmark stage. The default cake-730-all stage applies all four 730 patches in numeric order in one build, as requested for a single combined test. The individual cake-730-01 through cake-730-04 stages remain available to isolate a regression later.
 
 Patch 707 is deliberately excluded. The wider #27039 series is not cherry-picked: no unrelated GSO, flowtable, PPP or other networking series is imported. The upstream PR's build-tested target is qualcommax/ipq807x, not this qualcommbe/ipq95xx target, so the JIDU6611 build and test remain the gate.
 
@@ -59,6 +60,6 @@ The top-level OpenWrt `.config` is not the Linux kernel configuration. The build
 
 ## Final sequence
 
-QoSmate package closure -> combined Build 1 + default Build 2 benchmark build -> verify generated Linux kernel config -> boot and stability soak -> compare throughput, CPU use, loaded latency and tail latency -> test each 730 patch separately -> Build 3 audit only.
+QoSmate package closure -> combined Build 1 + Build 2 + all four 730 patches -> verify generated Linux kernel config -> boot and stability soak -> compare throughput, CPU use, loaded latency and tail latency -> isolate individual 730 patches only if results require it -> Build 3 audit only.
 
 Do not flash or promote an image until that exact stage has passed its own build and device acceptance gates.
