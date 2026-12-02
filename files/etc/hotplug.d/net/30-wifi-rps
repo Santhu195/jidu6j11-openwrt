@@ -1,16 +1,31 @@
 #!/bin/sh
-# Preserve the live Wi-Fi RPS and IFB XPS queue distribution.
+# Preserve live Wi-Fi RPS and IFB/wired TX queue XPS distribution.
+
+set_device_xps() {
+    dev="$1"
+    [ -d "/sys/class/net/$dev/queues" ] || return 0
+
+    for q in 0 1 2 3; do
+        path="/sys/class/net/$dev/queues/tx-$q/xps_cpus"
+        [ -w "$path" ] || continue
+        case "$q" in
+            0) mask=1 ;;
+            1) mask=2 ;;
+            2) mask=4 ;;
+            3) mask=8 ;;
+        esac
+        echo "$mask" > "$path" 2>/dev/null
+    done
+}
+
 if [ "$ACTION" = "add" ]; then
     case "$INTERFACE" in
         phy*-ap*)
-            [ -f "/sys/class/net/$INTERFACE/queues/rx-0/rps_cpus" ] && \
+            [ -w "/sys/class/net/$INTERFACE/queues/rx-0/rps_cpus" ] && \
                 echo f > "/sys/class/net/$INTERFACE/queues/rx-0/rps_cpus"
             ;;
-        ifb-wan)
-            for q in 0 1 2 3; do
-                [ -f "/sys/class/net/ifb-wan/queues/tx-$q/xps_cpus" ] && \
-                    echo $((1 << q)) > "/sys/class/net/ifb-wan/queues/tx-$q/xps_cpus"
-            done
+        wan|lan1|lan2|lan3|lan4|ifb-wan)
+            set_device_xps "$INTERFACE"
             ;;
     esac
 fi

@@ -193,6 +193,15 @@ EOF
 
 make defconfig
 
+# Do not produce an image unless the Cortex-A73 timer erratum workaround
+# survives Kconfig resolution. ARM64_ERRATUM_858921 selects the OOL handler.
+for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
+  if ! grep -q "^$symbol=y$" .config; then
+    echo "::error::Required kernel workaround missing after make defconfig: $symbol"
+    exit 1
+  fi
+done
+
 if [ -n "${EXPECTED_DEVICES:-}" ]; then
   n=$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET}_${SUBTARGET}_DEVICE_.*=y" .config || true)
   if [ "$n" -ne "$EXPECTED_DEVICES" ]; then

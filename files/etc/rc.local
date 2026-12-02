@@ -1,0 +1,78 @@
+#!/bin/sh
+# Restore the verified four-core IRQ affinity layout and per-queue XPS.
+# IRQ masks below mirror the effective affinities observed on the JIDU6611.
+
+set_irq_affinity() {
+    irq="$1"
+    mask="$2"
+    affinity="/proc/irq/$irq/smp_affinity"
+    [ -w "$affinity" ] && echo "$mask" > "$affinity" 2>/dev/null
+}
+
+apply_round_robin_affinity() {
+    pattern="$1"
+    index=0
+    for irq in $(awk -v pattern="$pattern" '
+        $NF ~ pattern {
+            n=$1
+            sub(/:$/, "", n)
+            if (n ~ /^[0-9]+$/) print n
+        }
+    ' /proc/interrupts); do
+        case $((index % 4)) in
+            0) mask=1 ;;
+            1) mask=2 ;;
+            2) mask=4 ;;
+            3) mask=8 ;;
+        esac
+        set_irq_affinity "$irq" "$mask"
+        index=$((index + 1))
+    done
+}
+
+set_named_irq_affinity() {
+    name="$1"
+    mask="$2"
+    irq=$(awk -v name="$name" '
+        $NF == name {
+            n=$1
+            sub(/:$/, "", n)
+            if (n ~ /^[0-9]+$/) { print n; exit }
+        }
+    ' /proc/interrupts)
+    [ -n "$irq" ] && set_irq_affinity "$irq" "$mask"
+}
+
+# These queues already use a four-core round-robin pattern in the live image.
+apply_round_robin_affinity '^txcmpl_'
+apply_round_robin_affinity '^DP_EXT_IRQ$'
+
+# Preserve the live ath11k PCIe IRQ assignments.
+set_named_irq_affinity 'ce1' 8
+set_named_irq_affinity 'ce2' 1
+set_named_irq_affinity 'ce3' 2
+set_named_irq_affinity 'ppdu-end-interrupts-mac3' 8
+
+set_device_xps() {
+    dev="$1"
+    [ -d "/sys/class/net/$dev/queues" ] || return 0
+
+    for q in 0 1 2 3; do
+        path="/sys/class/net/$dev/queues/tx-$q/xps_cpus"
+        [ -w "$path" ] || continue
+        case "$q" in
+            0) mask=1 ;;
+            1) mask=2 ;;
+            2) mask=4 ;;
+            3) mask=8 ;;
+        esac
+        echo "$mask" > "$path" 2>/dev/null
+    done
+}
+
+# Wired WAN/LAN queue mapping; IFB is also covered when already created.
+for dev in wan lan1 lan2 lan3 lan4 ifb-wan; do
+    set_device_xps "$dev"
+done
+
+exit 0

@@ -3,6 +3,10 @@ CONFIG_TARGET_qualcommbe=y
 CONFIG_TARGET_qualcommbe_ipq95xx=y
 CONFIG_TARGET_MULTI_PROFILE=y
 
+# Cortex-A73: enable ARM erratum 858921 workaround.
+# Kconfig selects ARM_ARCH_TIMER_OOL_WORKAROUND automatically.
+CONFIG_ARM64_ERRATUM_858921=y
+
 # All six SKUs. Profile names must match "define Device/<name>" in
 # target/linux/qualcommbe/image/ipq95xx.mk - adjust if yours differ.
 CONFIG_TARGET_DEVICE_qualcommbe_ipq95xx_DEVICE_jiorouter_ax6000-jidu6111=y
