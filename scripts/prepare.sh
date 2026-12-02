@@ -204,11 +204,13 @@ EOF
 
 make defconfig
 
-# Do not produce an image unless the Cortex-A73 timer erratum workaround
-# survives Kconfig resolution. ARM64_ERRATUM_858921 selects the OOL handler.
+# The top-level OpenWrt .config contains target/package selections, not Linux
+# Kconfig symbols. The exact kernel .config is verified after the kernel build
+# has generated it (scripts/verify-kernel-config.sh). Re-check the intended
+# Linux fragment here so it cannot silently disappear during source preparation.
 for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
-  if ! grep -q "^$symbol=y$" .config; then
-    echo "::error::Required kernel workaround missing after make defconfig: $symbol"
+  if ! grep -Fxq "$symbol=y" target/linux/qualcommbe/config-6.18; then
+    echo "::error::Required Cortex-A73 option missing from target/linux/qualcommbe/config-6.18: $symbol"
     exit 1
   fi
 done

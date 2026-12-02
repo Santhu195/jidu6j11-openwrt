@@ -12,9 +12,9 @@ on:
         type: boolean
         default: false
       cake_mq_stage:
-        description: "Optional staged CAKE_MQ experiment (Build 1 is baseline)"
+        description: "CAKE_MQ stage; default combines Build 1 stability with Build 2 benchmark patches"
         type: choice
-        default: build1
+        default: cake-benchmark
         options:
           - build1
           - cake-base
@@ -43,7 +43,7 @@ env:
   SKUS: "6111 6411 6611 6711 6811 6911"
   EXPECTED_DEVICES: "6" # prepare.sh fails if .config does not enable exactly this many profiles
   KEEP_RELEASES: "7"
-  CAKE_MQ_STAGE: ${{ inputs.cake_mq_stage || 'build1' }}
+  CAKE_MQ_STAGE: ${{ inputs.cake_mq_stage || 'cake-benchmark' }}
 
 jobs:
   preflight:
@@ -166,6 +166,9 @@ jobs:
     - name: Build
       working-directory: openwrt
       run: make -j"$(($(nproc) + 1))" || make -j1 V=s
+
+    - name: Verify generated Linux kernel configuration
+      run: bash scripts/verify-kernel-config.sh
 
     - name: Save OpenWrt download cache
       if: always()

@@ -2,7 +2,7 @@
 
 Branch: experiment/gaming-phase1  
 Base commit: 9cf612423516ca5e360604bd9cceac473dfb4a20  
-Default stage: CAKE_MQ_STAGE=build1
+Default stage: CAKE_MQ_STAGE=cake-benchmark
 
 This branch carries the stability baseline and the staged CAKE_MQ experiment plan in one place. Build 3 is audit-only and is not integrated.
 
@@ -15,7 +15,7 @@ This branch carries the stability baseline and the staged CAKE_MQ experiment pla
 - Custom BDF files, custom ath11k patches and the merged FCC regulatory-domain patch remain untouched.
 - Existing Wi-Fi RPS, wired XPS, IRQ affinity setup, sysupgrade preservation and wireless configuration remain unchanged.
 
-## Build 1 — stability wave (default)
+## Build 1 — stability wave
 
 1. PR #27102 is applied through patches/openwrt as a patch to upstream target/linux/qualcommbe/config-6.18. Both CONFIG_ARM64_ERRATUM_858921=y and CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND=y are explicitly carried and checked after make defconfig. No upstream Qualcomm config file is replaced by an overlay.
 2. PR #24191 replaces the previous local 0366 patch in the same patch-series slot. The previous 0366 file is removed. Patches 0363, 0364, 0365 and 0368 are retained. The replacement addresses stale next_skb use, page-mode final-segment ownership and the linear-packet error path.
@@ -53,8 +53,12 @@ PR #26075 and PR #26161 remain on hold. No page-pool conversion, private-ring al
 
 Before any separate future integration, reconcile page-pool ownership with the custom private page-fragment cache in patch 955. Reconcile recovery and reconfiguration with custom patch 954, external-IRQ idempotence and crash-reconfiguration paths. Keep these series out of Build 1 and Build 2.
 
+## Kernel-config validation
+
+The top-level OpenWrt `.config` is not the Linux kernel configuration. The build now checks the two timer-workaround symbols in the generated kernel `.config` after the kernel build, and does not mistake their absence from the root OpenWrt config for a failure.
+
 ## Final sequence
 
-QoSmate package closure -> Build 1 -> boot and stability soak -> staged Build 2 measurements -> Build 3 audit only.
+QoSmate package closure -> combined Build 1 + default Build 2 benchmark build -> verify generated Linux kernel config -> boot and stability soak -> compare throughput, CPU use, loaded latency and tail latency -> test each 730 patch separately -> Build 3 audit only.
 
 Do not flash or promote an image until that exact stage has passed its own build and device acceptance gates.
