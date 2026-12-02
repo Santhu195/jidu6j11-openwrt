@@ -4,12 +4,25 @@ on:
   push:
     branches:
       - experiment/jidu6611-mainline-gaming
+      - experiment/gaming-phase1
   workflow_dispatch:
     inputs:
       force:
         description: "Build even if nothing changed"
         type: boolean
         default: false
+      cake_mq_stage:
+        description: "Optional staged CAKE_MQ experiment (Build 1 is baseline)"
+        type: choice
+        default: build1
+        options:
+          - build1
+          - cake-base
+          - cake-benchmark
+          - cake-730-01
+          - cake-730-02
+          - cake-730-03
+          - cake-730-04
   schedule:
     - cron: "30 20 * * *" # 02:00 IST, daily
 
@@ -30,6 +43,7 @@ env:
   SKUS: "6111 6411 6611 6711 6811 6911"
   EXPECTED_DEVICES: "6" # prepare.sh fails if .config does not enable exactly this many profiles
   KEEP_RELEASES: "7"
+  CAKE_MQ_STAGE: ${{ inputs.cake_mq_stage || 'build1' }}
 
 jobs:
   preflight:
@@ -45,7 +59,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk gettext git \
             libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
-            unzip zlib1g-dev file wget libelf-dev ccache tree
+            unzip zlib1g-dev file wget libelf-dev ccache tree zstd
 
       - name: Restore OpenWrt download cache
         uses: actions/cache/restore@v4
@@ -90,8 +104,8 @@ jobs:
           for n in $IWINFO_PRS; do
             iw="$iw $(git ls-remote https://github.com/openwrt/iwinfo "refs/pull/$n/head" | cut -f1)"
           done
-          own=$(git ls-tree -r HEAD -- .github/workflows config patches tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
-          hash=$(echo "$up $pr $iw $own" | sha256sum | cut -c1-16)
+          own=$(git ls-tree -r HEAD -- .github/workflows config patches experiments tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
+          hash=$(echo "$up $pr $iw $own $CAKE_MQ_STAGE" | sha256sum | cut -c1-16)
 
           last=$(gh release view --json body -q .body 2>/dev/null | grep -oP 'Build-Hash: \K\w+' || true)
           echo "current=$hash last=$last"
@@ -124,7 +138,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y build-essential clang flex bison g++ gawk gettext git \
           libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
-          unzip zlib1g-dev file wget libelf-dev ccache tree
+          unzip zlib1g-dev file wget libelf-dev ccache tree zstd
 
     - name: Restore OpenWrt download cache
       uses: actions/cache/restore@v4
@@ -187,6 +201,7 @@ jobs:
         echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         echo "  Target  : $(grep 'CONFIG_TARGET_BOARD' .config | cut -d= -f2 | tr -d '\"')"
         echo "  Subtarget: $(grep 'CONFIG_TARGET_SUBTARGET' .config | cut -d= -f2 | tr -d '\"')"
+        echo "  CAKE_MQ stage: $CAKE_MQ_STAGE"
         echo "  Devices :"
         grep -E '^CONFIG_TARGET_DEVICE_.*=y' .config | sed -E 's/.*_DEVICE_(.*)=y/    - \1/'
 

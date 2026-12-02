@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OPENWRT="$ROOT/openwrt"
+MAKEFILE="$OPENWRT/package/kernel/mac80211/Makefile"
+PATCH_DIR="$OPENWRT/package/kernel/mac80211/patches/ath11k"
+ARCHIVE="$OPENWRT/dl/backports-7.2.tar.zst"
+SOURCE_PATCH="$ROOT/experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch"
+DEST_PATCH="$PATCH_DIR/957-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce.patch"
+
+version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$MAKEFILE" | head -n1)"
+release="$(sed -n 's/^PKG_RELEASE:=//p' "$MAKEFILE" | head -n1)"
+if [ "$version" != "7.2" ] || [ "$release" != "20" ]; then
+  echo "::error::mac80211 source pin changed (version=$version release=$release); re-audit PR #24658"
+  exit 1
+fi
+if [ ! -s "$ARCHIVE" ]; then
+  echo "::error::Pinned source archive missing: $ARCHIVE"
+  exit 1
+fi
+for patch in \
+  954-wifi-ath11k-make-external-IRQ-control-idempotent.patch \
+  955-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch; do
+  if [ ! -s "$PATCH_DIR/$patch" ]; then
+    echo "::error::Required custom ath11k patch is missing: $patch"
+    exit 1
+  fi
+done
+
+member="$(tar --zstd -tf "$ARCHIVE" | grep -E '(^|/)drivers/net/wireless/ath/ath11k/dp_rx\.c$' | head -n1 || true)"
+if [ -z "$member" ]; then
+  echo "::error::ath11k/dp_rx.c not found inside the exact backports-7.2 archive"
+  exit 1
+fi
+
+temporary="$(mktemp)"
+trap 'rm -f "$temporary"' EXIT
+tar --zstd -xOf "$ARCHIVE" "$member" > "$temporary"
+
+status="$(python3 - "$temporary" <<'PY'
+import sys
+from pathlib import Path
+
+source = Path(sys.argv[1]).read_text(errors="replace")
+start = source.find("ath11k_dp_rx_msdu_coalesce(")
+if start < 0:
+    raise SystemExit("ERROR: coalesce function not found in pinned source")
+
+brace = source.find("{", start)
+if brace < 0:
+    raise SystemExit("ERROR: function opening brace not found")
+depth = 0
+end = None
+for pos in range(brace, len(source)):
+    if source[pos] == "{":
+        depth += 1
+    elif source[pos] == "}":
+        depth -= 1
+        if depth == 0:
+            end = pos + 1
+            break
+if end is None:
+    raise SystemExit("ERROR: could not delimit coalesce function")
+
+function = source[start:end]
+loop = function.find("while ((skb = __skb_dequeue(msdu_list))")
+if loop < 0:
+    raise SystemExit("ERROR: coalesce loop shape changed; manual review required")
+free = function.find("dev_kfree_skb_any(skb);", loop)
+if free < 0:
+    raise SystemExit("ERROR: skb free site not found in coalesce loop")
+
+before_free = function[loop:free]
+after_free = function[free:]
+cached_before_free = "is_continuation = rxcb->is_continuation;" in before_free
+cached_value_used_after = "if (!is_continuation)" in after_free
+stale_control_block_read_after = "rxcb->is_continuation" in after_free
+
+if cached_before_free and cached_value_used_after and not stale_control_block_read_after:
+    print("FIXED")
+elif not cached_before_free and stale_control_block_read_after:
+    print("MISSING")
+else:
+    raise SystemExit("ERROR: unfamiliar continuation/free pattern; refusing to guess")
+PY
+)"
+
+if [ "$status" = "FIXED" ]; then
+  echo "PR #24658 UAF fix already exists in exact backports 7.2 source; no extra patch and no package-version bump."
+  exit 0
+fi
+if [ "$status" != "MISSING" ]; then
+  echo "::error::Could not establish PR #24658 state"
+  exit 1
+fi
+if [ -e "$DEST_PATCH" ]; then
+  if cmp -s "$SOURCE_PATCH" "$DEST_PATCH"; then
+    echo "Conditional PR #24658 UAF patch already staged at ath11k/957."
+    exit 0
+  fi
+  echo "::error::Different ath11k/957 patch already exists; refusing overwrite"
+  exit 1
+fi
+if [ ! -s "$SOURCE_PATCH" ]; then
+  echo "::error::Saved isolated PR #24658 patch is missing: $SOURCE_PATCH"
+  exit 1
+fi
+
+cp -p "$SOURCE_PATCH" "$DEST_PATCH"
+echo "PR #24658 UAF fix missing in 7.2: staged only the UAF patch as ath11k/957."
+echo "Full 954/955/957/959 order is validated by mac80211 package prepare."

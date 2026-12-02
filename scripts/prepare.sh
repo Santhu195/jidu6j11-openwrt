@@ -44,6 +44,14 @@ for p in "$ROOT"/patches/openwrt/*.patch; do
 done
 echo "::endgroup::"
 
+# Confirm PR #27102 patched the upstream Qualcomm config, without replacing it.
+for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
+  if ! grep -Fxq "$symbol=y" target/linux/qualcommbe/config-6.18; then
+    echo "::error::PR #27102 option missing from target/linux/qualcommbe/config-6.18: $symbol"
+    exit 1
+  fi
+done
+
 # Overlay only new files or byte-identical files. Never overwrite an upstream
 # file silently: a collision usually means a patch is stale or targets changed.
 copy_overlay_tree() {
@@ -75,6 +83,9 @@ echo "::endgroup::"
 echo "::group::Copy kernel/device overlays (collision-safe)"
 copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
+
+# Build 2 CAKE_MQ patches are copied only for an explicit, staged workflow input.
+"$ROOT/scripts/apply-cake-mq-stage.sh"
 
 echo "::group::Copy ath11k patches (collision-safe)"
 copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
@@ -201,6 +212,11 @@ for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; 
     exit 1
   fi
 done
+
+echo "::group::Inspect the exact mac80211 backports source for PR #24658"
+make package/kernel/mac80211/download -j1 V=s
+"$ROOT/scripts/check-backports-ath11k-uaf.sh"
+echo "::endgroup::"
 
 if [ -n "${EXPECTED_DEVICES:-}" ]; then
   n=$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET}_${SUBTARGET}_DEVICE_.*=y" .config || true)

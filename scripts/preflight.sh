@@ -11,6 +11,7 @@ endstep() { echo "::endgroup::"; }
 echo "Preflight commit: $(git rev-parse HEAD)"
 echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
 echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
+echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-build1}"
 
 step "Validate repository scripts and protected Wi-Fi files"
 for script in scripts/*.sh; do
@@ -81,7 +82,8 @@ for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
         sys.exit(f"{key} must be a full 40-character commit SHA")
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
-                  root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18"):
+                  root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18",
+                  root / "experiments/cake-mq", root / "experiments/stability"):
     if not directory.exists():
         continue
     names = [p.name for p in directory.glob("*.patch")]
@@ -89,7 +91,7 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
         sys.exit(f"duplicate patch filename in {directory}")
     for patch in directory.glob("*.patch"):
         data = patch.read_bytes()
-        if not data.startswith(b"From "):
+        if not data.startswith((b"From ", b"From: ")):
             sys.exit(f"patch lacks a mail header: {patch}")
         if b"\r\n" in data:
             sys.exit(f"patch contains CRLF line endings: {patch}")
@@ -104,8 +106,37 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
             if result.returncode:
                 sys.exit(f"malformed QoSmate patch {patch}: {result.stderr.strip()}")
 
+qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
+qc_names = [p.name for p in qc_dir.glob("*.patch")]
+for prefix in ("0363", "0364", "0365", "0366", "0368"):
+    matches = [name for name in qc_names if name.startswith(prefix)]
+    if len(matches) != 1:
+        sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
+if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
+    sys.exit("obsolete 0366 is still present; PR #24191 must replace it")
+
+expected_cake = {
+    "701-04-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
+    "729-net-sched-sch_cake-read-the-cake_mq-siblings-with-rcu_dereference_bh.patch",
+    "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
+    "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
+    "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
+    "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
+    "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch",
+    "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
+}
+cake_dir = root / "experiments/cake-mq"
+present_cake = {p.name for p in cake_dir.glob("*.patch")}
+if present_cake != expected_cake:
+    sys.exit("CAKE_MQ experiment inventory does not match the reviewed 701-04/729/708/709/730 set")
+if any(name.startswith("707-") for name in present_cake):
+    sys.exit("CAKE_MQ patch 707 must remain excluded")
+if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
+    sys.exit("conditional PR #24658 isolated UAF patch source is missing")
+
 print("Package selections and pinned standalone package commits look consistent.")
 print("Local patches have mail headers and LF line endings.")
+print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")
 PY
 endstep
 
