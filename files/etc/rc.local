@@ -23,8 +23,8 @@ done
 # All other IRQs retain their driver/kernel-assigned affinity.
 for pat in txcmpl_ DP_EXT_IRQ; do
     i=0
-    awk "/$pat/ {gsub(\":\", \"\", \\$1); print \\$1}" /proc/interrupts | while read -r irq; do
-        printf '%x\\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
+    awk "/$pat/ {gsub(\":\", \"\", \$1); print \$1}" /proc/interrupts | while read -r irq; do
+        printf '%x\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
         i=$((i + 1))
     done
 done
