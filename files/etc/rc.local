@@ -1,78 +1,32 @@
 #!/bin/sh
-# Restore the verified four-core IRQ affinity layout and per-queue XPS.
-# IRQ masks below mirror the effective affinities observed on the JIDU6611.
+sleep 15
 
-set_irq_affinity() {
-    irq="$1"
-    mask="$2"
-    affinity="/proc/irq/$irq/smp_affinity"
-    [ -w "$affinity" ] && echo "$mask" > "$affinity" 2>/dev/null
-}
-
-apply_round_robin_affinity() {
-    pattern="$1"
-    index=0
-    for irq in $(awk -v pattern="$pattern" '
-        $NF ~ pattern {
-            n=$1
-            sub(/:$/, "", n)
-            if (n ~ /^[0-9]+$/) print n
-        }
-    ' /proc/interrupts); do
-        case $((index % 4)) in
-            0) mask=1 ;;
-            1) mask=2 ;;
-            2) mask=4 ;;
-            3) mask=8 ;;
-        esac
-        set_irq_affinity "$irq" "$mask"
-        index=$((index + 1))
-    done
-}
-
-set_named_irq_affinity() {
-    name="$1"
-    mask="$2"
-    irq=$(awk -v name="$name" '
-        $NF == name {
-            n=$1
-            sub(/:$/, "", n)
-            if (n ~ /^[0-9]+$/) { print n; exit }
-        }
-    ' /proc/interrupts)
-    [ -n "$irq" ] && set_irq_affinity "$irq" "$mask"
-}
-
-# These queues already use a four-core round-robin pattern in the live image.
-apply_round_robin_affinity '^txcmpl_'
-apply_round_robin_affinity '^DP_EXT_IRQ$'
-
-# Preserve the live ath11k PCIe IRQ assignments.
-set_named_irq_affinity 'ce1' 8
-set_named_irq_affinity 'ce2' 1
-set_named_irq_affinity 'ce3' 2
-set_named_irq_affinity 'ppdu-end-interrupts-mac3' 8
-
-set_device_xps() {
-    dev="$1"
-    [ -d "/sys/class/net/$dev/queues" ] || return 0
-
+# Wired qcom_ppe: keep hardware RSS (rps=0) and map XPS 1:1 to CPU0-3
+for d in wan lan1 lan2 lan3 lan4; do
     for q in 0 1 2 3; do
-        path="/sys/class/net/$dev/queues/tx-$q/xps_cpus"
-        [ -w "$path" ] || continue
-        case "$q" in
-            0) mask=1 ;;
-            1) mask=2 ;;
-            2) mask=4 ;;
-            3) mask=8 ;;
-        esac
-        echo "$mask" > "$path" 2>/dev/null
+        [ -f /sys/class/net/"$d"/queues/rx-"$q"/rps_cpus ] && echo 0 > /sys/class/net/"$d"/queues/rx-"$q"/rps_cpus
+        [ -f /sys/class/net/"$d"/queues/tx-"$q"/xps_cpus ] && echo $((1 << q)) > /sys/class/net/"$d"/queues/tx-"$q"/xps_cpus
     done
-}
+done
 
-# Wired WAN/LAN queue mapping; IFB is also covered when already created.
-for dev in wan lan1 lan2 lan3 lan4 ifb-wan; do
-    set_device_xps "$dev"
+# ifb-wan (cake_mq ingress): map TX queues 1:1 to CPU0-3
+for q in 0 1 2 3; do
+    [ -f /sys/class/net/ifb-wan/queues/tx-"$q"/xps_cpus ] && echo $((1 << q)) > /sys/class/net/ifb-wan/queues/tx-"$q"/xps_cpus
+done
+
+# Wi-Fi single-queue APs: spread RPS across CPU0-3
+for d in phy0-ap0 phy1-ap0; do
+    [ -f /sys/class/net/"$d"/queues/rx-0/rps_cpus ] && echo f > /sys/class/net/"$d"/queues/rx-0/rps_cpus
+done
+
+# Spread only level-triggered EDMA txcmpl_* and PCIe MSI DP_EXT_IRQ across CPU0-3
+# All other IRQs retain their driver/kernel-assigned affinity.
+for pat in txcmpl_ DP_EXT_IRQ; do
+    i=0
+    awk "/$pat/ {gsub(\":\", \"\", \\$1); print \\$1}" /proc/interrupts | while read -r irq; do
+        printf '%x\\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
+        i=$((i + 1))
+    done
 done
 
 exit 0
