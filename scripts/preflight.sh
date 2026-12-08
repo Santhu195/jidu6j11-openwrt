@@ -17,8 +17,8 @@ echo "iwinfo PRs: ${IWINFO_PRS:-none}"
 [[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
 [[ " ${IWINFO_PRS:-} " == *" 51 "* ]] || fail "iwinfo PR #51 must remain tracked for the IPQ9574 device ID"
 case "${CAKE_MQ_STAGE:-cake-707}" in
-  cake-707|cake-730-all) ;;
-  *) fail "Integration preflight expects cake-707 or cake-730-all, got: ${CAKE_MQ_STAGE}" ;;
+  cake-707) ;;
+  *) fail "This integration build is locked to the single cake-707 profile, got: ${CAKE_MQ_STAGE}" ;;
 esac
 
 step "Validate repository scripts and protected Wi-Fi files"
@@ -202,25 +202,6 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
-# Exact files from the currently running router are mandatory before firmware build.
-required_live_router_files = (
-    "files/etc/nftables.d/20-ts-laptop-v6-set.nft",
-    "files/etc/ts-laptop-v6-forward.nft",
-    "files/usr/sbin/ts-laptop-v6-update",
-    "files/etc/crontabs/root",
-)
-missing_live_router = [path for path in required_live_router_files if not (root / path).is_file()]
-if missing_live_router:
-    sys.exit("missing exact live-router Tailscale IPv6 files; copy directly from router: " +
-             ", ".join(missing_live_router))
-import stat
-updater = root / "files/usr/sbin/ts-laptop-v6-update"
-if not (updater.stat().st_mode & stat.S_IXUSR):
-    sys.exit("Tailscale IPv6 updater must be executable")
-cron = (root / "files/etc/crontabs/root").read_text()
-if re.search(r"^\*/5\s+\*\s+\*\s+\*\s+\*\s+/usr/sbin/ts-laptop-v6-update(?:\s|$)", cron, re.M) is None:
-    sys.exit("root crontab must run updater every five minutes")
-
 rc_local = (root / "files/etc/rc.local").read_text()
 if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
     sys.exit("rc.local must contain txcmpl_* affinity only")
@@ -341,6 +322,19 @@ iwinfo_devices="$(find build_dir -type f -path '*iwinfo*/devices.txt' -print -qu
 [[ -n "$iwinfo_devices" ]] || fail "Prepared iwinfo devices.txt was not found"
 grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices" || fail "Prepared iwinfo source is missing the qcom,ipq9574-wifi device ID"
 echo "IPQ9574 device ID verified in $iwinfo_devices"
+endstep
+
+step "Validate exact Tailscale IPv6 files from the live router"
+for path in \
+  files/etc/nftables.d/20-ts-laptop-v6-set.nft \
+  files/etc/ts-laptop-v6-forward.nft \
+  files/usr/sbin/ts-laptop-v6-update \
+  files/etc/crontabs/root; do
+  [[ -f "$ROOT/$path" ]] || fail "missing exact live-router file: $path"
+done
+[[ -x "$ROOT/files/usr/sbin/ts-laptop-v6-update" ]] || fail "Tailscale IPv6 updater must be executable"
+sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
+grep -Eq '^\\*/5[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
 endstep
 
 step "Final protected-file audit"

@@ -17,18 +17,10 @@ on:
         type: boolean
         default: false
       cake_mq_stage:
-        description: "CAKE_MQ profile; cake-707 adds experimental queue-rate sharing to the cake-730-all control"
+        description: "Single integrated CAKE_MQ profile for the JIDU6611 gaming image"
         type: choice
         default: cake-707
         options:
-          - build1
-          - cake-base
-          - cake-benchmark
-          - cake-730-01
-          - cake-730-02
-          - cake-730-03
-          - cake-730-04
-          - cake-730-all
           - cake-707
   schedule:
     - cron: "30 20 * * *" # 02:00 IST, daily
