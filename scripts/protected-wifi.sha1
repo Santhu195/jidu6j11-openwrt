@@ -8,3 +8,4 @@ eefa6353c4ca43bd8f11debc0d54944cda4509b1  patches/ath11k/955-wifi-ath11k-use-pri
 7a5efc9250cba2b29b772cd8211d861e007aa794  files/etc/uci-defaults/99-enable-wifi
 d3725c1577fd18ba76b4649de051a181b87ed89f  tree/target/linux/qualcommbe/patches-6.18/0368-net-ethernet-qualcomm-edma-spread-Rx-ring-interrupts-over-cores.patch
 25bc7b87944b89da0f7ae4855c943e211cba0e76  bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
+cffe31f969d40a5be870901e703fae0f44e0b205  patches/ath11k/971-wifi-ath11k-reduce-RAM-footprint-in-low-memory-modes.patch

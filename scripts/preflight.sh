@@ -196,6 +196,7 @@ required_ath11k = {
     "959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+    "971-wifi-ath11k-reduce-RAM-footprint-in-low-memory-modes.patch",
     "999-ath11k-reduce-rx-monitor-rings.patch",
 }
 ath11k_dir = root / "patches/ath11k"
