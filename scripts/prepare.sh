@@ -93,7 +93,7 @@ echo "::group::Copy kernel/device overlays (collision-safe)"
 copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
 
-# Apply the selected CAKE_MQ stage; the workflow defaults to the combined Build 1 + Build 2 benchmark set.
+# Apply the single CAKE_MQ profile selected for this JIDU6611 integration image.
 bash "$ROOT/scripts/apply-cake-mq-stage.sh"
 
 echo "::group::Copy ath11k patches (collision-safe)"
@@ -134,13 +134,25 @@ for n in $IWINFO_PRS; do
       echo "iwinfo PR #51 is not in pinned source $iwinfo_source_version; applying its backport"
     fi
     rm -f "$iwinfo_devices"
+
+    printf 'IWINFO_SOURCE_VERSION=%s\n' "$iwinfo_source_version" >> "$ROOT/build-info.env"
+    if [ "$need_patch" -eq 0 ]; then
+      printf 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream\n' >> "$ROOT/build-info.env"
+    fi
   fi
 
   if [ "$need_patch" -eq 1 ]; then
     mkdir -p package/network/utils/iwinfo/patches
     echo "Fetching iwinfo PR #$n"
-    curl -fsSL --retry 3 "https://github.com/openwrt/iwinfo/pull/$n.patch" \
-      -o "package/network/utils/iwinfo/patches/900-iwinfo-pr-$n.patch"
+    iwinfo_patch="package/network/utils/iwinfo/patches/900-iwinfo-pr-$n.patch"
+    curl -fsSL --retry 3 "https://github.com/openwrt/iwinfo/pull/$n.patch" -o "$iwinfo_patch"
+    if [ "$n" = "51" ]; then
+      grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_patch" || {
+        echo "::error::iwinfo PR #51 backport does not contain qcom,ipq9574-wifi"
+        exit 1
+      }
+      printf 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport\n' >> "$ROOT/build-info.env"
+    fi
   fi
 done
 echo "::endgroup::"

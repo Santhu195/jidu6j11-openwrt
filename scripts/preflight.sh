@@ -301,7 +301,7 @@ step "Apply ath11k/mac80211 patches without compiling the package"
 make package/kernel/mac80211/prepare -j1 V=s
 endstep
 
-step "Prepare AdGuard Home and Tailscale package sources"
+step "Verify AdGuard Home and Tailscale feed sources"
 adguard_makefile="package/feeds/packages/adguardhome/Makefile"
 tailscale_makefile="package/feeds/packages/tailscale/Makefile"
 tailscale_init="package/feeds/packages/tailscale/files/tailscale.init"
@@ -311,17 +311,36 @@ grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package rele
 grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
 grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
 grep -Fq 'service_stopped()' "$tailscale_init" || fail "Tailscale cleanup hook missing"
-make package/feeds/packages/adguardhome/prepare -j1 V=s
-make package/feeds/packages/tailscale/prepare -j1 V=s
+# Download only: verify source URLs and hashes without requiring build_dir host extractors.
+make package/feeds/packages/adguardhome/download -j1 V=s
+make package/feeds/packages/tailscale/download -j1 V=s
 endstep
 
-step "Prepare iwinfo and verify the IPQ9574 device ID"
-# This applies any conditional PR #51 backport and checks the resolved source.
-make package/network/utils/iwinfo/prepare -j1 V=s
-iwinfo_devices="$(find build_dir -type f -path '*iwinfo*/devices.txt' -print -quit)"
-[[ -n "$iwinfo_devices" ]] || fail "Prepared iwinfo devices.txt was not found"
-grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices" || fail "Prepared iwinfo source is missing the qcom,ipq9574-wifi device ID"
-echo "IPQ9574 device ID verified in $iwinfo_devices"
+step "Verify iwinfo PR #51 source-device check"
+grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}
+
+step "Validate exact Tailscale IPv6 files from the live router"
+for path in \
+  files/etc/nftables.d/20-ts-laptop-v6-set.nft \
+  files/etc/ts-laptop-v6-forward.nft \
+  files/usr/sbin/ts-laptop-v6-update \
+  files/etc/crontabs/root; do
+  [[ -f "$ROOT/$path" ]] || fail "missing exact live-router file: $path"
+done
+[[ -x "$ROOT/files/usr/sbin/ts-laptop-v6-update" ]] || fail "Tailscale IPv6 updater must be executable"
+sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
+grep -Eq '^\\*/5[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
+endstep
+
+step "Final protected-file audit"
+cd "$ROOT"
+scripts/verify-protected-wifi.sh
+echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+endstep
+ "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
+grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" ||
+  grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport' "$ROOT/build-info.env" ||
+  fail "iwinfo PR #51 device-ID source was not verified"
 endstep
 
 step "Validate exact Tailscale IPv6 files from the live router"

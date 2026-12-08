@@ -11,6 +11,6 @@ Important runtime scope:
 - GSO, multicast and XFRM fixes are generic correctness code and may only exercise on specific packet paths.
 - The flowtable bridge-PVID portion has an open review concern in PR #27039 about consistency with the legacy xt_FLOWOFFLOAD path. The router's current offload-disabled baseline limits exposure, but this should be revisited before enabling offload.
 
-The build default is `CAKE_MQ_STAGE=cake-707`. `cake-730-all` remains available as a selectable control profile if a later comparison is required.
+The integration workflow and staging script are locked to the single `CAKE_MQ_STAGE=cake-707` image. No separate `cake-730-all` control build is exposed in this branch.
 
 Do not merge this branch into the established gaming branch or flash it until the full source preflight and JIDU6611 build succeed.
