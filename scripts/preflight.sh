@@ -13,7 +13,9 @@ echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
 echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
 echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-cake-707}"
 echo "Additional OpenWrt PRs: ${EXTRA_PRS:-none}"
+echo "iwinfo PRs: ${IWINFO_PRS:-none}"
 [[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
+[[ " ${IWINFO_PRS:-} " == *" 51 "* ]] || fail "iwinfo PR #51 must remain tracked for the IPQ9574 device ID"
 case "${CAKE_MQ_STAGE:-cake-707}" in
   cake-707|cake-730-all) ;;
   *) fail "Integration preflight expects cake-707 or cake-730-all, got: ${CAKE_MQ_STAGE}" ;;
@@ -249,6 +251,15 @@ endstep
 step "Apply ath11k/mac80211 patches without compiling the package"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j1 V=s
+endstep
+
+step "Prepare iwinfo and verify the IPQ9574 device ID"
+# This applies any conditional PR #51 backport and checks the resolved source.
+make package/network/utils/iwinfo/prepare -j1 V=s
+iwinfo_devices="$(find build_dir -type f -path '*iwinfo*/devices.txt' -print -quit)"
+[[ -n "$iwinfo_devices" ]] || fail "Prepared iwinfo devices.txt was not found"
+grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices" || fail "Prepared iwinfo source is missing the qcom,ipq9574-wifi device ID"
+echo "IPQ9574 device ID verified in $iwinfo_devices"
 endstep
 
 step "Final protected-file audit"

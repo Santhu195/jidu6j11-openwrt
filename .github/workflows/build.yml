@@ -45,7 +45,7 @@ env:
   OPENWRT_BRANCH: main
   PR_NUMBER: "26498" # upstream PR with the device support; set to "" once merged
   EXTRA_PRS: "27039" # full generic GSO, CAKE, flowtable, firewall4 and PPP experiment series
-  IWINFO_PRS: "" # open openwrt/iwinfo PRs to patch in (space-separated); set to "" once merged
+  IWINFO_PRS: "51" # track IPQ9574 ID; prepare.sh skips duplicate patching when pinned iwinfo already includes it
   TARGET: qualcommbe
   SUBTARGET: ipq95xx
   SKUS: "6111 6411 6611 6711 6811 6911"

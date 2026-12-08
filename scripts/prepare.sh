@@ -109,12 +109,47 @@ copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k 
 echo "::endgroup::"
 
 echo "::group::Apply open iwinfo PRs"
-# Downloaded as patches and dropped into the iwinfo package's patches/ dir
+# Keep selected iwinfo backports tracked, but do not reapply a change that
+# is already present in the exact upstream source revision pinned by OpenWrt.
 for n in $IWINFO_PRS; do
-  mkdir -p package/network/utils/iwinfo/patches
-  echo "Fetching iwinfo PR #$n"
-  curl -fsSL --retry 3 "https://github.com/openwrt/iwinfo/pull/$n.patch" \
-    -o "package/network/utils/iwinfo/patches/900-iwinfo-pr-$n.patch"
+  if [[ ! "$n" =~ ^[0-9]+$ ]]; then
+    echo "::error::Invalid iwinfo PR number: $n"
+    exit 1
+  fi
+
+  need_patch=1
+  if [ "$n" = "51" ]; then
+    iwinfo_makefile="package/network/utils/iwinfo/Makefile"
+    if [ ! -f "$iwinfo_makefile" ]; then
+      echo "::error::Cannot verify iwinfo PR #51: $iwinfo_makefile is missing"
+      exit 1
+    fi
+    iwinfo_source_version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$iwinfo_makefile" | head -n1)"
+    if [[ ! "$iwinfo_source_version" =~ ^[0-9a-f]{40}$ ]]; then
+      echo "::error::Cannot verify iwinfo PR #51: invalid upstream PKG_SOURCE_VERSION"
+      exit 1
+    fi
+    iwinfo_devices="$(mktemp)"
+    if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/openwrt/iwinfo/$iwinfo_source_version/devices.txt" -o "$iwinfo_devices"; then
+      rm -f "$iwinfo_devices"
+      echo "::error::Cannot inspect pinned iwinfo source $iwinfo_source_version"
+      exit 1
+    fi
+    if grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices"; then
+      echo "iwinfo PR #51 is already upstream in $iwinfo_source_version; skipping duplicate patch"
+      need_patch=0
+    else
+      echo "iwinfo PR #51 is not in pinned source $iwinfo_source_version; applying its backport"
+    fi
+    rm -f "$iwinfo_devices"
+  fi
+
+  if [ "$need_patch" -eq 1 ]; then
+    mkdir -p package/network/utils/iwinfo/patches
+    echo "Fetching iwinfo PR #$n"
+    curl -fsSL --retry 3 "https://github.com/openwrt/iwinfo/pull/$n.patch" \
+      -o "package/network/utils/iwinfo/patches/900-iwinfo-pr-$n.patch"
+  fi
 done
 echo "::endgroup::"
 
