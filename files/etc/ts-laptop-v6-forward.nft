@@ -1,0 +1,1 @@
+ip6 daddr @ts_laptop_v6 udp dport 41641 counter accept comment "Tailscale IPv6 P2P to laptop"

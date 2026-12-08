@@ -1,0 +1,12 @@
+#!/bin/sh
+MAC="e8:97:44:ce:a5:b6"
+ADDRS="$(ip -6 neigh show dev br-lan | awk -v mac="$MAC" '
+    tolower($0) ~ tolower(mac) && $1 ~ /^[23][0-9a-fA-F]*:/ && $NF !~ /^(FAILED|INCOMPLETE)$/ {
+        printf "%s%s", (n++ ? ", " : ""), $1
+    }
+')"
+[ -n "$ADDRS" ] || exit 0
+nft -f - <<NFT
+flush set inet fw4 ts_laptop_v6
+add element inet fw4 ts_laptop_v6 { $ADDRS }
+NFT

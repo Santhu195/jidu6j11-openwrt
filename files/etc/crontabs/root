@@ -1,0 +1,1 @@
+*/5 * * * * /usr/sbin/ts-laptop-v6-update >/dev/null 2>&1

@@ -1,0 +1,3 @@
+set ts_laptop_v6 {
+    type ipv6_addr
+}
