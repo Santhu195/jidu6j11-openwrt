@@ -9,12 +9,13 @@ daemon binary, and run cleanup only after procd has stopped the daemon.
 ---
  net/tailscale/Makefile             |  2 +-
  net/tailscale/files/tailscale.init |  7 +++++--
- 2 files changed, 7 insertions(+), 3 deletions(-)
+ 2 files changed, 8 insertions(+), 3 deletions(-)
 
 diff --git a/net/tailscale/Makefile b/net/tailscale/Makefile
 --- a/net/tailscale/Makefile
 +++ b/net/tailscale/Makefile
 @@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
+ include $(TOPDIR)/rules.mk
  
  PKG_NAME:=tailscale
  PKG_VERSION:=1.106.4
@@ -40,7 +41,7 @@ diff --git a/net/tailscale/files/tailscale.init b/net/tailscale/files/tailscale.
 +  procd_set_param file /usr/sbin/tailscaled
 +
    # Starting with v1.48.1 ENV variable is required to enable use of iptables / nftables.
-@@ -47,7 +51,8 @@
+@@ -47,6 +51,7 @@
    procd_close_instance
  }
  
@@ -48,4 +49,4 @@ diff --git a/net/tailscale/files/tailscale.init b/net/tailscale/files/tailscale.
 +# Clean up after procd has stopped the daemon, not while it is still running.
 +service_stopped() {
    /usr/sbin/tailscaled --cleanup
-}
+ }

@@ -244,12 +244,14 @@ for p in "$ROOT"/patches/packages/*.patch; do
       fi
       ;;
   esac
+  echo "Checking package backport $patch_name"
+  git -C feeds/packages apply --check "$p"
   echo "Applying package backport $patch_name"
-  git -C feeds/packages am --3way "$p"
+  git -C feeds/packages apply "$p"
 done
 
-PACKAGES_PATCHED_SHA="$(git -C feeds/packages rev-parse HEAD)"
-printf 'PACKAGES_PATCHED_SHA=%s\n' "$PACKAGES_PATCHED_SHA" >> "$ROOT/build-info.env"
+PACKAGES_PATCHSET_SHA="$(find "$ROOT/patches/packages" -maxdepth 1 -type f -name '*.patch' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+printf 'PACKAGES_PATCHSET_SHA=%s\n' "$PACKAGES_PATCHSET_SHA" >> "$ROOT/build-info.env"
 
 
 ./scripts/feeds install -a
@@ -288,17 +290,6 @@ CONFIG_VERSION_DIST="OpenWrt (unofficial)"
 EOF
 
 make defconfig
-
-# The top-level OpenWrt .config contains target/package selections, not Linux
-# Kconfig symbols. The exact kernel .config is verified after the kernel build
-# has generated it (scripts/verify-kernel-config.sh). Re-check the intended
-# Linux fragment here so it cannot silently disappear during source preparation.
-for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
-  if ! grep -Fxq "$symbol=y" target/linux/qualcommbe/config-6.18; then
-    echo "::error::Required Cortex-A73 option missing from target/linux/qualcommbe/config-6.18: $symbol"
-    exit 1
-  fi
-done
 
 echo "::group::Inspect the exact mac80211 backports source for PR #24658"
 make package/kernel/mac80211/download -j1 V=s
