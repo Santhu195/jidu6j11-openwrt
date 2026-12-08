@@ -58,6 +58,8 @@ for no, line in enumerate(pkg_file.read_text().splitlines(), 1):
 required = {
     "adguardhome", "tailscale", "qosmate", "luci-app-qosmate",
     "etherwake", "miniupnpd-nftables", "luci-app-upnp", "464xlat", "kmod-nat46",
+    "kmod-nf-conntrack-netlink", "kmod-nft-compat", "kmod-ip6tables",
+    "kmod-ipt-ipset", "kmod-ipt-core", "kmod-ipt-conntrack-extra", "kmod-ipt-ipopt",
     "ethtool-full", "kmod-tcp-bbr", "kmod-sched",
     "kmod-sched-core", "kmod-sched-cake", "kmod-ifb"
 }
@@ -118,7 +120,7 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0366", "0368", "0371"):
+for prefix in ("0363", "0364", "0365", "0366", "0371"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -197,7 +199,6 @@ required_ath11k = {
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
     "971-wifi-ath11k-reduce-RAM-footprint-in-low-memory-modes.patch",
-    "999-ath11k-reduce-rx-monitor-rings.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -239,7 +240,7 @@ step "Verify resolved package and target configuration"
 cd "$ROOT/openwrt"
 grep -q '^CONFIG_TARGET_qualcommbe=y$' .config || fail "qualcommbe target not selected"
 grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config || fail "ipq95xx subtarget not selected"
-for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake miniupnpd-nftables luci-app-upnp 464xlat kmod-nat46 ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
+for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake miniupnpd-nftables luci-app-upnp 464xlat kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
   grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved: ${pkg}"
 done
 n="$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET:-qualcommbe}_${SUBTARGET:-ipq95xx}_DEVICE_.*=y" .config || true)"

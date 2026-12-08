@@ -32,6 +32,15 @@ tailscale
 kmod-wireguard
 kmod-tun
 
+# --- Netfilter / iptables compatibility modules ---
+kmod-nf-conntrack-netlink
+kmod-nft-compat
+kmod-ip6tables
+kmod-ipt-ipset
+kmod-ipt-core
+kmod-ipt-conntrack-extra
+kmod-ipt-ipopt
+
 # --- UPnP / NAT-PMP (installed, daemon remains disabled by default) ---
 miniupnpd-nftables
 luci-app-upnp
