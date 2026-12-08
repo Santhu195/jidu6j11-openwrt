@@ -34,8 +34,9 @@ copy_patch() {
 }
 
 copy_base() {
-  copy_patch "701-04-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch" "target/linux/generic/backport-6.18"
-  copy_patch "729-net-sched-sch_cake-read-the-cake_mq-siblings-with-rcu_dereference_bh.patch" "target/linux/generic/pending-6.18"
+  # Current PR #27039 order: upstream RCU fix, then cake_mq tin-selection fix.
+  copy_patch "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch" "target/linux/generic/backport-6.18"
+  copy_patch "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch" "target/linux/generic/backport-6.18"
 }
 copy_benchmark() {
   copy_patch "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch" "target/linux/generic/hack-6.18"

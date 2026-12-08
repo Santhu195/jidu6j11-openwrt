@@ -1,7 +1,11 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 8c9f86c2f55f9e33ba71abd9d73e84b88d2a1c00 Mon Sep 17 00:00:00 2001
 From: Kyuwon Cho <kyuwoncho18@gmail.com>
 Date: Tue, 24 Nov 2026 13:57:24 +0900
-Subject: [PATCH] net/sched: sch_cake: use rcu_dereference_bh() in the cake_mq sync loop
+Subject: [PATCH] net/sched: sch_cake: use rcu_dereference_bh() in the cake_mq
+ sync loop
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 cake_dequeue() reads the other cake_mq sub-qdiscs with rcu_dereference(),
 but it runs from __qdisc_run() under rcu_read_lock_bh() or in softirq
@@ -24,10 +28,16 @@ for the filter list.
 
 Fixes: 1bddd758bac2 ("net/sched: sch_cake: share shaper state across sub-instances of cake_mq")
 Signed-off-by: Kyuwon Cho <kyuwoncho18@gmail.com>
+Acked-by: Toke Høiland-Jørgensen <toke@toke.dk>
+Link: https://patch.msgid.link/179549599115.54577.5943710312861930188@gmail.com
+Signed-off-by: Willem de Bruijn <willemb@google.com>
 ---
+ net/sched/sch_cake.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
 --- a/net/sched/sch_cake.c
 +++ b/net/sched/sch_cake.c
-@@ -2027,7 +2027,9 @@ static struct sk_buff *cake_dequeue(stru
+@@ -2025,7 +2025,9 @@ static struct sk_buff *cake_dequeue(stru
  		unsigned int ntx;
  
  		for (ntx = 0; ntx < dev->num_tx_queues; ntx++) {

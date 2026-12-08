@@ -83,6 +83,7 @@ for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
                   root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18",
+                  root / "tree/target/linux/generic/backport-6.18",
                   root / "experiments/cake-mq", root / "experiments/stability"):
     if not directory.exists():
         continue
@@ -116,8 +117,8 @@ if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
     sys.exit("obsolete 0366 is still present; PR #24191 must replace it")
 
 expected_cake = {
-    "701-04-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
-    "729-net-sched-sch_cake-read-the-cake_mq-siblings-with-rcu_dereference_bh.patch",
+    "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch",
+    "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
     "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
     "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
     "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
@@ -128,9 +129,19 @@ expected_cake = {
 cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 if present_cake != expected_cake:
-    sys.exit("CAKE_MQ experiment inventory does not match the reviewed 701-04/729/708/709/730 set")
+    sys.exit("CAKE_MQ inventory must match PR #27039: 701-04/701-05/708/709/730-01..04")
 if any(name.startswith("707-") for name in present_cake):
     sys.exit("CAKE_MQ patch 707 must remain excluded")
+
+expected_gso = {
+    "652-v7.4-net-make-room-for-the-tunnel-header-in-skb_segment_list.patch",
+    "654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch",
+    "654-02-v7.4-net-gso-fall-back-to-skb_segment-when-fraglist-cannot-satisfy-checksum.patch",
+}
+gso_dir = root / "tree/target/linux/generic/backport-6.18"
+present_gso = {p.name for p in gso_dir.glob("*.patch")}
+if present_gso != expected_gso:
+    sys.exit("Generic GSO overlay must contain the reviewed 652/654-01/654-02 fraglist fixes only")
 if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
