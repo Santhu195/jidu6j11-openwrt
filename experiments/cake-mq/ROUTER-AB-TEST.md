@@ -9,7 +9,7 @@ Build both images from the same branch commit and the same OpenWrt source revisi
 
 The experiment must differ only by `707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch`. Do not change the kernel baseline, QoSmate package pins, board data, BDF, ath11k/EDMA patches, CPU affinity, RPS/XPS, Wi-Fi channel/width, or firewall configuration between runs.
 
-Use the currently working router QoSmate settings for both runs (the live baseline is 450000/370000 kbps, DiffServ4, CAKE_MQ enabled). Preserve all four CS4 classifications: UDP source port 41641, UDP destination port 4000, UDP source port 40000, and PC source 192.168.10.148 UDP source ports 47998-48010. Do not enable flow offload for this experiment.
+Use the currently working router QoSmate settings for both runs (the selected Stage 3 profile is 495000/390000 kbps, DiffServ4, CAKE_MQ enabled). Preserve all four CS4 classifications: UDP source port 41641, UDP destination port 4000, UDP source port 40000, and PC source 192.168.10.148 UDP source ports 47998-48010. Do not enable flow offload for this experiment.
 
 ## Before measuring
 

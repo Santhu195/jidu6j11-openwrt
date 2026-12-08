@@ -117,7 +117,7 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0366", "0368"):
+for prefix in ("0363", "0364", "0365", "0366", "0368", "0371"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -143,6 +143,9 @@ if present_cake != expected_cake:
     sys.exit("CAKE_MQ inventory must match PR #27039: 701-04/701-05/708/709/728-01/728-02/730-01..04")
 
 expected_gso = {
+    "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
+    "438-02-v7.4-spi-spi-qpic-snand-add-quad-mode-support.patch",
+    "438-03-v7.4-spi-spi-qpic-snand-Handle-Macronix-quad-read-opcode-0x6b.patch",
     "652-v7.4-net-make-room-for-the-tunnel-header-in-skb_segment_list.patch",
     "654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch",
     "654-02-v7.4-net-gso-fall-back-to-skb_segment-when-fraglist-cannot-satisfy-checksum.patch",
@@ -155,7 +158,7 @@ if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
 qos_text = (root / "files/etc/config/qosmate").read_text()
-for option, expected in (("DOWNRATE", "450000"), ("UPRATE", "370000"),
+for option, expected in (("DOWNRATE", "495000"), ("UPRATE", "390000"),
                          ("PRIORITY_QUEUE_INGRESS", "diffserv4"),
                          ("PRIORITY_QUEUE_EGRESS", "diffserv4"), ("USE_MQ", "1")):
     if not re.search(rf"option {option} '{expected}'", qos_text):
@@ -183,8 +186,62 @@ rubylight = re.search(r"^config rule\s+option name 'Rubylight_Direct'(.*?)(?=^co
                       qos_text, re.S | re.M)
 if not rubylight or "list src_ip '192.168.10.148'" not in rubylight.group(1):
     sys.exit("Rubylight_Direct source IP match changed")
+if len(re.findall(r"^config rule", qos_text, re.M)) != 4:
+    sys.exit("Stage 3 requires exactly four QoSmate classification rules")
 
-print("Package selections and pinned standalone package commits look consistent.")
+required_ath11k = {
+    "954-wifi-ath11k-make-external-IRQ-control-idempotent.patch",
+    "955-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
+    "959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch",
+    "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
+    "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+    "999-ath11k-reduce-rx-monitor-rings.patch",
+}
+ath11k_dir = root / "patches/ath11k"
+missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
+if missing_ath11k:
+    sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
+
+# Exact files from the currently running router are mandatory before firmware build.
+required_live_router_files = (
+    "files/etc/nftables.d/20-ts-laptop-v6-set.nft",
+    "files/etc/ts-laptop-v6-forward.nft",
+    "files/usr/sbin/ts-laptop-v6-update",
+    "files/etc/crontabs/root",
+)
+missing_live_router = [path for path in required_live_router_files if not (root / path).is_file()]
+if missing_live_router:
+    sys.exit("missing exact live-router Tailscale IPv6 files; copy directly from router: " +
+             ", ".join(missing_live_router))
+import stat
+updater = root / "files/usr/sbin/ts-laptop-v6-update"
+if not (updater.stat().st_mode & stat.S_IXUSR):
+    sys.exit("Tailscale IPv6 updater must be executable")
+cron = (root / "files/etc/crontabs/root").read_text()
+if re.search(r"^\*/5\s+\*\s+\*\s+\*\s+\*\s+/usr/sbin/ts-laptop-v6-update(?:\s|$)", cron, re.M) is None:
+    sys.exit("root crontab must run updater every five minutes")
+
+rc_local = (root / "files/etc/rc.local").read_text()
+if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
+    sys.exit("rc.local must contain txcmpl_* affinity only")
+hotplug = (root / "files/etc/hotplug.d/net/30-wifi-rps").read_text()
+for token in ("phy*-ap*", "set_rx_rps", "set_device_xps", "ifb-wan", 'set_rx_rps "$INTERFACE" f',
+              'set_rx_rps "$INTERFACE" 0', "0) mask=1", "1) mask=2", "2) mask=4", "3) mask=8"):
+    if token not in hotplug:
+        sys.exit("network hotplug missing RPS/XPS behavior: " + token)
+router_defaults = (root / "files/etc/uci-defaults/97-preserve-router-settings").read_text()
+if "network.globals.packet_steering='0'" not in router_defaults:
+    sys.exit("packet steering must remain disabled")
+
+required_package_patches = {"0001-adguardhome-1.0.2.patch", "0002-tailscale-upgrade-cleanup.patch"}
+package_patch_dir = root / "patches/packages"
+missing_package_patches = sorted(name for name in required_package_patches if not (package_patch_dir / name).is_file())
+if missing_package_patches:
+    sys.exit("required package backports missing: " + ", ".join(missing_package_patches))
+
+print("QoSmate 495/390 and all four CS4 rules validated.")
+print("EDMA/ath11k/package changes and queue-steering ownership staged.")
+print("Exact live-router Tailscale IPv6 files are required before firmware build.")
 print("Local patches have mail headers and LF line endings.")
 print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")
 print("CAKE-MQ 707 experiment patch is staged; selected by the integration build default.")
@@ -246,11 +303,35 @@ endstep
 step "Prepare and apply the complete Linux kernel patch series"
 # This extracts and patches the kernel source tree but does not compile it.
 make target/linux/prepare -j1 V=s
+kernel_config_fragment="target/linux/qualcommbe/config-6.18"
+for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
+  grep -Fxq "$symbol=y" "$kernel_config_fragment" || fail "Cortex-A73 workaround missing after target-kernel preparation: $symbol"
+done
+edma_patch_dir="target/linux/qualcommbe/patches-6.18"
+[[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
+[[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 0371 follow-up missing"
+jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
+grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"
+grep -Fq 'spi-tx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC TX quad width missing"
 endstep
 
 step "Apply ath11k/mac80211 patches without compiling the package"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j1 V=s
+endstep
+
+step "Prepare AdGuard Home and Tailscale package sources"
+adguard_makefile="package/feeds/packages/adguardhome/Makefile"
+tailscale_makefile="package/feeds/packages/tailscale/Makefile"
+tailscale_init="package/feeds/packages/tailscale/files/tailscale.init"
+grep -Fxq 'PKG_VERSION:=1.0.2' "$adguard_makefile" || fail "AdGuard Home 1.0.2 backport missing"
+grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.4"
+grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package release bump missing"
+grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
+grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
+grep -Fq 'service_stopped()' "$tailscale_init" || fail "Tailscale cleanup hook missing"
+make package/feeds/packages/adguardhome/prepare -j1 V=s
+make package/feeds/packages/tailscale/prepare -j1 V=s
 endstep
 
 step "Prepare iwinfo and verify the IPQ9574 device ID"

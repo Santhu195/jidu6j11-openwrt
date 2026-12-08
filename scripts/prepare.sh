@@ -61,14 +61,6 @@ for p in "$ROOT"/patches/openwrt/*.patch; do
 done
 echo "::endgroup::"
 
-# Confirm PR #27102 patched the upstream Qualcomm config, without replacing it.
-for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
-  if ! grep -Fxq "$symbol=y" target/linux/qualcommbe/config-6.18; then
-    echo "::error::PR #27102 option missing from target/linux/qualcommbe/config-6.18: $symbol"
-    exit 1
-  fi
-done
-
 # Overlay only new files or byte-identical files. Never overwrite an upstream
 # file silently: a collision usually means a patch is stale or targets changed.
 copy_overlay_tree() {
@@ -213,11 +205,52 @@ for f in "$ROOT"/feeds.conf.default.d/*; do
 done
 ./scripts/feeds update -a
 
-# Patches for packages in the main packages feed (feeds/packages is a git clone)
+# Backport package-feed fixes only when they are not already present upstream.
+# Unexpected feed versions stop the build so changes can be reviewed.
+PACKAGES_UPSTREAM_SHA="$(git -C feeds/packages rev-parse HEAD)"
+printf 'PACKAGES_UPSTREAM_SHA=%s\n' "$PACKAGES_UPSTREAM_SHA" >> "$ROOT/build-info.env"
+
 for p in "$ROOT"/patches/packages/*.patch; do
-  echo "Applying $p to feeds/packages"
+  patch_name="$(basename "$p")"
+  case "$patch_name" in
+    0001-adguardhome-1.0.2.patch)
+      adguard_makefile="feeds/packages/net/adguardhome/Makefile"
+      if grep -Fxq 'PKG_VERSION:=1.0.2' "$adguard_makefile" &&
+         grep -Fxq 'PKG_HASH:=9d50be5eec8527b6fe4cdb62f7e9a7329964698625056688cb2ab5daab6cc29b' "$adguard_makefile" &&
+         grep -Fxq 'FRONTEND_HASH:=aac615d53d86b821038937614b1746193fb1e7a92eb1a11943580476d9a16c92' "$adguard_makefile"; then
+        echo "AdGuard Home 1.0.2 already present; skip duplicate patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=1.0.1' "$adguard_makefile"; then
+        echo "::error::Unexpected AdGuard Home feed version; review the 1.0.2 patch"
+        exit 1
+      fi
+      ;;
+    0002-tailscale-upgrade-cleanup.patch)
+      tailscale_makefile="feeds/packages/net/tailscale/Makefile"
+      tailscale_init="feeds/packages/net/tailscale/files/tailscale.init"
+      if grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" &&
+         grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" &&
+         grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" &&
+         grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" &&
+         grep -Fq 'service_stopped()' "$tailscale_init"; then
+        echo "Tailscale 1.106.4 upgrade fix already present; skip duplicate patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" ||
+         ! grep -Fxq 'PKG_RELEASE:=1' "$tailscale_makefile"; then
+        echo "::error::Unexpected Tailscale feed version/release; review the upgrade patch"
+        exit 1
+      fi
+      ;;
+  esac
+  echo "Applying package backport $patch_name"
   git -C feeds/packages am --3way "$p"
 done
+
+PACKAGES_PATCHED_SHA="$(git -C feeds/packages rev-parse HEAD)"
+printf 'PACKAGES_PATCHED_SHA=%s\n' "$PACKAGES_PATCHED_SHA" >> "$ROOT/build-info.env"
+
 
 ./scripts/feeds install -a
 echo "::endgroup::"

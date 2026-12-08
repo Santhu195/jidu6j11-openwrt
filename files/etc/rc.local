@@ -1,32 +1,12 @@
 #!/bin/sh
 sleep 15
 
-# Wired qcom_ppe: keep hardware RSS (rps=0) and map XPS 1:1 to CPU0-3
-for d in wan lan1 lan2 lan3 lan4; do
-    for q in 0 1 2 3; do
-        [ -f /sys/class/net/"$d"/queues/rx-"$q"/rps_cpus ] && echo 0 > /sys/class/net/"$d"/queues/rx-"$q"/rps_cpus
-        [ -f /sys/class/net/"$d"/queues/tx-"$q"/xps_cpus ] && echo $((1 << q)) > /sys/class/net/"$d"/queues/tx-"$q"/xps_cpus
-    done
-done
-
-# ifb-wan (cake_mq ingress): map TX queues 1:1 to CPU0-3
-for q in 0 1 2 3; do
-    [ -f /sys/class/net/ifb-wan/queues/tx-"$q"/xps_cpus ] && echo $((1 << q)) > /sys/class/net/ifb-wan/queues/tx-"$q"/xps_cpus
-done
-
-# Wi-Fi single-queue APs: spread RPS across CPU0-3
-for d in phy0-ap0 phy1-ap0; do
-    [ -f /sys/class/net/"$d"/queues/rx-0/rps_cpus ] && echo f > /sys/class/net/"$d"/queues/rx-0/rps_cpus
-done
-
-# Spread only level-triggered EDMA txcmpl_* and PCIe MSI DP_EXT_IRQ across CPU0-3
-# All other IRQs retain their driver/kernel-assigned affinity.
-for pat in txcmpl_ DP_EXT_IRQ; do
-    i=0
-    awk "/$pat/ {gsub(\":\", \"\", \$1); print \$1}" /proc/interrupts | while read -r irq; do
-        printf '%x\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
-        i=$((i + 1))
-    done
+# Keep rc.local limited to EDMA TX completion IRQs.
+# QCN9074 DP-ring affinity is assigned by the ath11k driver (96975).
+i=0
+awk '/txcmpl_/ {gsub(":", "", $1); print $1}' /proc/interrupts | while read -r irq; do
+    printf '%x\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
+    i=$((i + 1))
 done
 
 exit 0

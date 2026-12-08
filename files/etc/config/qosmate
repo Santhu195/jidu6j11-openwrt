@@ -3,8 +3,8 @@ config global 'global'
 
 config settings 'settings'
 	option WAN 'wan'
-	option DOWNRATE '450000'
-	option UPRATE '370000'
+	option DOWNRATE '495000'
+	option UPRATE '390000'
 	option ROOT_QDISC 'cake'
 
 config advanced 'advanced'
