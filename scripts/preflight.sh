@@ -146,6 +146,36 @@ if present_gso != expected_gso:
 if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
+qos_text = (root / "files/etc/config/qosmate").read_text()
+for option, expected in (("DOWNRATE", "450000"), ("UPRATE", "370000"),
+                         ("PRIORITY_QUEUE_INGRESS", "diffserv4"),
+                         ("PRIORITY_QUEUE_EGRESS", "diffserv4"), ("USE_MQ", "1")):
+    if not re.search(rf"option {option} '{expected}'", qos_text):
+        sys.exit(f"QoSmate baseline mismatch: expected {option}={expected}")
+
+required_rules = {
+    "Tailscale_Out": ("src_port", "41641"),
+    "Tailscale_OCI_Relay": ("dest_port", "4000"),
+    "Tailscale_40000": ("src_port", "40000"),
+    "Rubylight_Direct": ("src_port", "47998-48010"),
+}
+for name, (match_key, match_value) in required_rules.items():
+    block = re.search(rf"^config rule\\s+option name '{name}'(.*?)(?=^config rule|\\Z)",
+                      qos_text, re.S | re.M)
+    if not block:
+        sys.exit(f"QoSmate CS4 rule missing: {name}")
+    body = block.group(1)
+    if (f"list {match_key} '{match_value}'" not in body or
+        "option class 'cs4'" not in body or
+        "option counter '1'" not in body or
+        "option enabled '1'" not in body):
+        sys.exit(f"QoSmate CS4 rule is incomplete or misdirected: {name}")
+
+rubylight = re.search(r"^config rule\\s+option name 'Rubylight_Direct'(.*?)(?=^config rule|\\Z)",
+                      qos_text, re.S | re.M)
+if not rubylight or "list src_ip '192.168.10.148'" not in rubylight.group(1):
+    sys.exit("Rubylight_Direct source IP match changed")
+
 print("Package selections and pinned standalone package commits look consistent.")
 print("Local patches have mail headers and LF line endings.")
 print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")

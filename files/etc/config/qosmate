@@ -3,8 +3,8 @@ config global 'global'
 
 config settings 'settings'
 	option WAN 'wan'
-	option DOWNRATE '470000'
-	option UPRATE '400000'
+	option DOWNRATE '450000'
+	option UPRATE '370000'
 	option ROOT_QDISC 'cake'
 
 config advanced 'advanced'
@@ -64,6 +64,22 @@ config rule
 	option name 'Tailscale_Out'
 	option proto 'udp'
 	list src_port '41641'
+	option class 'cs4'
+	option counter '1'
+	option enabled '1'
+
+config rule
+	option name 'Tailscale_OCI_Relay'
+	option proto 'udp'
+	list dest_port '4000'
+	option class 'cs4'
+	option counter '1'
+	option enabled '1'
+
+config rule
+	option name 'Tailscale_40000'
+	option proto 'udp'
+	list src_port '40000'
 	option class 'cs4'
 	option counter '1'
 	option enabled '1'
