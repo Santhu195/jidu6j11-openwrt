@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OPENWRT="$ROOT/openwrt"
-STAGE=cake-730-all
+STAGE=cake-707
 if printenv CAKE_MQ_STAGE >/dev/null 2>&1; then
   STAGE="$(printenv CAKE_MQ_STAGE)"
 fi

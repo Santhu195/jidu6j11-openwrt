@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Clone OpenWrt, merge the device-support PR, apply patches, set up feeds and .config.
 # Run from anywhere; works relative to the repo root.
-# Env: OPENWRT_REPO, OPENWRT_BRANCH, PR_NUMBER, TARGET, SUBTARGET, EXPECTED_DEVICES
+# Env: OPENWRT_REPO, OPENWRT_BRANCH, PR_NUMBER, EXTRA_PRS, TARGET, SUBTARGET, EXPECTED_DEVICES
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,6 +10,7 @@ cd "$ROOT"
 OPENWRT_REPO="${OPENWRT_REPO:-https://github.com/openwrt/openwrt.git}"
 OPENWRT_BRANCH="${OPENWRT_BRANCH:-main}"
 PR_NUMBER="${PR_NUMBER:-}"
+EXTRA_PRS="${EXTRA_PRS:-}"
 IWINFO_PRS="${IWINFO_PRS:-}"
 TARGET="${TARGET:-qualcommbe}"
 SUBTARGET="${SUBTARGET:-ipq95xx}"
@@ -29,10 +30,26 @@ if [ -n "$PR_NUMBER" ]; then
   PR_SHA="$(git rev-parse FETCH_HEAD)"
   git merge --no-edit FETCH_HEAD
 fi
+
+EXTRA_PR_SHAS=""
+for n in $EXTRA_PRS; do
+  if [[ ! "$n" =~ ^[0-9]+$ ]]; then
+    echo "::error::Invalid extra OpenWrt PR number: $n"
+    exit 1
+  fi
+  echo "Merging additional OpenWrt PR #$n"
+  git fetch origin "pull/$n/head"
+  sha="$(git rev-parse FETCH_HEAD)"
+  git merge --no-edit FETCH_HEAD
+  EXTRA_PR_SHAS="$EXTRA_PR_SHAS $n:$sha"
+done
+
 cat > "$ROOT/build-info.env" <<EOF
 UPSTREAM_SHA=$UPSTREAM_SHA
 PR_NUMBER=$PR_NUMBER
 PR_SHA=$PR_SHA
+EXTRA_PRS="$EXTRA_PRS"
+EXTRA_PR_SHAS="$EXTRA_PR_SHAS"
 IWINFO_PRS="$IWINFO_PRS"
 EOF
 echo "::endgroup::"

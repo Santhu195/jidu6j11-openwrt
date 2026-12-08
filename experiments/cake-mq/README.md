@@ -1,20 +1,16 @@
-# CAKE_MQ integration set for JIDU6611
+# OpenWrt PR #27039 integration for JIDU6611
 
-Source: OpenWrt PR #27039, head `ed4c31047200e6ffa766efa5c0eb3d5043af5c2b`.
+The build now merges OpenWrt PR #27039 into the OpenWrt source after merging the JIDU6611 board-support PR #26498. This imports the complete PR source series, including the generic GSO fixes, CAKE_MQ changes (707/708/709/710/728/730), flowtable and IFB changes, firewall4 stacked-device support, PPP lockless transmit changes, and associated 6.18 refreshes for other targets.
 
-This directory stages the subset selected for the JIDU6611 6.18 / QoSmate CAKE_MQ profile.
+The `cake-707` stage is the selected single-image profile: the full PR is merged and the CAKE-MQ rate-sharing patch 707 is included alongside the refreshed 701-04/701-05/708/709/728/730 CAKE set. This is intentionally an experimental integration build, not a claim that every feature is useful or active on the JIDU6611.
 
-- `701-04`: CAKE_MQ RCU read-side annotation fix (upstream net commit 8c9f86c2f55f).
-- `701-05`: prevents forwarded IPv4 skb priority from being mistaken for a CAKE_MQ tin override; important when relying on DiffServ4/DSCP classes.
-- `708` and `709`: reduce redundant flow dissection/hash work and avoid an unnecessary dequeue attempt while the shaper holds the head.
-- `728-01/02`: fix autorate-ingress byte accounting after ACK filtering and SCTP GSO length accounting. Autorate is currently disabled, and SCTP is not a gaming transport, but both are low-cost correctness fixes; `728-02` also preserves the SCTP branch while the subsequent `730-03` CAKE accounting code is refactored.
-- `730-01..04`: timer wakeup slack, per-tin PRNG dithering, bounded short-GSO aggregate handling, and active-flow dissection avoidance. Retained as the existing benchmark profile; compare loaded p95/p99 latency and jitter against the base profile before considering them a gaming improvement.
+Important runtime scope:
+- CAKE_MQ 707 changes how the configured shaper rate is distributed between active TX queues. It is now enabled in this experimental profile.
+- Flowtable code is present, but this does not by itself turn software or hardware flow offload on. Keep offload disabled for the initial QoSmate/CS4 gaming validation; exercise flowtable separately if later enabled.
+- PPP lockless transmit only applies when the corresponding PPP data path and eligibility conditions are present. The normal DHCP WAN path does not activate it.
+- GSO, multicast and XFRM fixes are generic correctness code and may only exercise on specific packet paths.
+- The flowtable bridge-PVID portion has an open review concern in PR #27039 about consistency with the legacy xt_FLOWOFFLOAD path. The router's current offload-disabled baseline limits exposure, but this should be revisited before enabling offload.
 
-Optional experiment:
-- `707`: alternate cake_mq rate-sharing algorithm. The PR fixes its earlier zero-flow-weight/divide-by-zero and excessive host-scan issues. It redistributes the shared rate according to backlog and bulk-flow weight rather than equally among active TX queues. Select `CAKE_MQ_STAGE=cake-707` to build the same `cake-730-all` profile with only this additional algorithm. The default remains `cake-730-all`, without 707. Compare both on the router before deciding whether to keep it.
+The build default is `CAKE_MQ_STAGE=cake-707`. `cake-730-all` remains available as a selectable control profile if a later comparison is required.
 
-Still excluded:
-- `710`: debugfs sync-timer tuning; not required for normal operation.
-- Flowtable, PPP/PPPoE, multicast routing, XFRM fixed-ID, bridge-PVID, and non-Qualcomm target adaptations are not part of this import.
-
-The selected stage does not enable software or hardware flow offload and does not change JIDU6611 board data, ath11k/EDMA patches, regulatory settings, or QoSmate rules.
+Do not merge this branch into the established gaming branch or flash it until the full source preflight and JIDU6611 build succeed.

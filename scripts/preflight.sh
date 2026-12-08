@@ -11,7 +11,13 @@ endstep() { echo "::endgroup::"; }
 echo "Preflight commit: $(git rev-parse HEAD)"
 echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
 echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
-echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-build1}"
+echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-cake-707}"
+echo "Additional OpenWrt PRs: ${EXTRA_PRS:-none}"
+[[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
+case "${CAKE_MQ_STAGE:-cake-707}" in
+  cake-707|cake-730-all) ;;
+  *) fail "Integration preflight expects cake-707 or cake-730-all, got: ${CAKE_MQ_STAGE}" ;;
+esac
 
 step "Validate repository scripts and protected Wi-Fi files"
 for script in scripts/*.sh; do
@@ -179,7 +185,7 @@ if not rubylight or "list src_ip '192.168.10.148'" not in rubylight.group(1):
 print("Package selections and pinned standalone package commits look consistent.")
 print("Local patches have mail headers and LF line endings.")
 print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")
-print("Optional cake-707 experiment is staged but only applied when selected in workflow_dispatch.")
+print("CAKE-MQ 707 experiment patch is staged; selected by the integration build default.")
 PY
 endstep
 

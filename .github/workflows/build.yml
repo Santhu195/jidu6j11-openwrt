@@ -5,16 +5,21 @@ on:
     branches:
       - experiment/jidu6611-mainline-gaming
       - experiment/gaming-phase1
+      - integrate/jidu6611-cake-27039
   workflow_dispatch:
     inputs:
       force:
         description: "Build even if nothing changed"
         type: boolean
         default: false
+      preflight_only:
+        description: "Run source and patch preflight without starting the full firmware build"
+        type: boolean
+        default: false
       cake_mq_stage:
         description: "CAKE_MQ profile; cake-707 adds experimental queue-rate sharing to the cake-730-all control"
         type: choice
-        default: cake-730-all
+        default: cake-707
         options:
           - build1
           - cake-base
@@ -39,13 +44,14 @@ env:
   OPENWRT_REPO: https://github.com/openwrt/openwrt.git
   OPENWRT_BRANCH: main
   PR_NUMBER: "26498" # upstream PR with the device support; set to "" once merged
+  EXTRA_PRS: "27039" # full generic GSO, CAKE, flowtable, firewall4 and PPP experiment series
   IWINFO_PRS: "" # open openwrt/iwinfo PRs to patch in (space-separated); set to "" once merged
   TARGET: qualcommbe
   SUBTARGET: ipq95xx
   SKUS: "6111 6411 6611 6711 6811 6911"
   EXPECTED_DEVICES: "6" # prepare.sh fails if .config does not enable exactly this many profiles
   KEEP_RELEASES: "7"
-  CAKE_MQ_STAGE: ${{ inputs.cake_mq_stage || 'cake-730-all' }}
+  CAKE_MQ_STAGE: ${{ inputs.cake_mq_stage || 'cake-707' }}
 
 jobs:
   preflight:
@@ -96,23 +102,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          PREFLIGHT_ONLY: ${{ github.event_name == 'push' || inputs.preflight_only }}
         run: |
           up=$(git ls-remote "$OPENWRT_REPO" "refs/heads/$OPENWRT_BRANCH" | cut -f1)
           pr=""
           if [ -n "$PR_NUMBER" ]; then
             pr=$(git ls-remote "$OPENWRT_REPO" "refs/pull/$PR_NUMBER/head" | cut -f1)
           fi
+          extra=""
+          for n in $EXTRA_PRS; do
+            extra="$extra $(git ls-remote "$OPENWRT_REPO" "refs/pull/$n/head" | cut -f1)"
+          done
           iw=""
           for n in $IWINFO_PRS; do
             iw="$iw $(git ls-remote https://github.com/openwrt/iwinfo "refs/pull/$n/head" | cut -f1)"
           done
           own=$(git ls-tree -r HEAD -- .github/workflows config patches experiments tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
-          hash=$(echo "$up $pr $iw $own $CAKE_MQ_STAGE" | sha256sum | cut -c1-16)
+          hash=$(echo "$up $pr $extra $iw $own $CAKE_MQ_STAGE" | sha256sum | cut -c1-16)
 
           last=$(gh release view --json body -q .body 2>/dev/null | grep -oP 'Build-Hash: \K\w+' || true)
           echo "current=$hash last=$last"
 
-          if [ "$hash" != "$last" ] || [ "$FORCE" = "true" ]; then
+          if [ "$PREFLIGHT_ONLY" = "true" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Preflight-only run: full firmware build is intentionally skipped."
+          elif [ "$hash" != "$last" ] || [ "$FORCE" = "true" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
