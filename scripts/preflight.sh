@@ -153,7 +153,7 @@ expected_gso = {
 gso_dir = root / "tree/target/linux/generic/backport-6.18"
 present_gso = {p.name for p in gso_dir.glob("*.patch")}
 if present_gso != expected_gso:
-    sys.exit("Generic GSO overlay must contain the reviewed 652/654-01/654-02 fraglist fixes only")
+    sys.exit("Generic backport overlay must contain reviewed QPIC 438 and GSO 652/654 fraglist fixes")
 if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
@@ -224,8 +224,7 @@ print("QoSmate 495/390 and all four CS4 rules validated.")
 print("EDMA/ath11k/package changes and queue-steering ownership staged.")
 print("Exact live-router Tailscale IPv6 files are required before firmware build.")
 print("Local patches have mail headers and LF line endings.")
-print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")
-print("CAKE-MQ 707 experiment patch is staged; selected by the integration build default.")
+print("Qualcomm EDMA/PPE patch inventory and single CAKE-MQ 707 profile look consistent.")
 PY
 endstep
 
@@ -317,27 +316,7 @@ make package/feeds/packages/tailscale/download -j1 V=s
 endstep
 
 step "Verify iwinfo PR #51 source-device check"
-grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}
-
-step "Validate exact Tailscale IPv6 files from the live router"
-for path in \
-  files/etc/nftables.d/20-ts-laptop-v6-set.nft \
-  files/etc/ts-laptop-v6-forward.nft \
-  files/usr/sbin/ts-laptop-v6-update \
-  files/etc/crontabs/root; do
-  [[ -f "$ROOT/$path" ]] || fail "missing exact live-router file: $path"
-done
-[[ -x "$ROOT/files/usr/sbin/ts-laptop-v6-update" ]] || fail "Tailscale IPv6 updater must be executable"
-sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
-grep -Eq '^\\*/5[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
-endstep
-
-step "Final protected-file audit"
-cd "$ROOT"
-scripts/verify-protected-wifi.sh
-echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
-endstep
- "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
+grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}$' "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
 grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" ||
   grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport' "$ROOT/build-info.env" ||
   fail "iwinfo PR #51 device-ID source was not verified"
@@ -353,7 +332,7 @@ for path in \
 done
 [[ -x "$ROOT/files/usr/sbin/ts-laptop-v6-update" ]] || fail "Tailscale IPv6 updater must be executable"
 sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
-grep -Eq '^\\*/5[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+\\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
+grep -Eq '^\*/5[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
 endstep
 
 step "Final protected-file audit"
