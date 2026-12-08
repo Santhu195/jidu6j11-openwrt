@@ -37,6 +37,8 @@ copy_base() {
   # Current PR #27039 order: upstream RCU fix, then cake_mq tin-selection fix.
   copy_patch "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch" "target/linux/generic/backport-6.18"
   copy_patch "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch" "target/linux/generic/backport-6.18"
+  copy_patch "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch" "target/linux/generic/pending-6.18"
+  copy_patch "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch" "target/linux/generic/pending-6.18"
 }
 copy_benchmark() {
   copy_patch "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch" "target/linux/generic/hack-6.18"

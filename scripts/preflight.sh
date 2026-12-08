@@ -121,6 +121,8 @@ expected_cake = {
     "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
     "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
     "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
+    "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch",
+    "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch",
     "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
     "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
     "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch",
@@ -129,7 +131,7 @@ expected_cake = {
 cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 if present_cake != expected_cake:
-    sys.exit("CAKE_MQ inventory must match PR #27039: 701-04/701-05/708/709/730-01..04")
+    sys.exit("CAKE_MQ inventory must match PR #27039: 701-04/701-05/708/709/728-01/728-02/730-01..04")
 if any(name.startswith("707-") for name in present_cake):
     sys.exit("CAKE_MQ patch 707 must remain excluded")
 
