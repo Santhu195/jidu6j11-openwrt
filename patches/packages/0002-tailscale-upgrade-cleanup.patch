@@ -9,7 +9,7 @@ daemon binary, and run cleanup only after procd has stopped the daemon.
 ---
  net/tailscale/Makefile             |  2 +-
  net/tailscale/files/tailscale.init |  7 +++++--
- 2 files changed, 6 insertions(+), 3 deletions(-)
+ 2 files changed, 7 insertions(+), 3 deletions(-)
 
 diff --git a/net/tailscale/Makefile b/net/tailscale/Makefile
 --- a/net/tailscale/Makefile
