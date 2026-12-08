@@ -32,6 +32,10 @@ tailscale
 kmod-wireguard
 kmod-tun
 
+# --- UPnP / NAT-PMP (installed, daemon remains disabled by default) ---
+miniupnpd-nftables
+luci-app-upnp
+
 # --- QoSmate / CAKE_MQ ---
 # Match the live router's installed QoSmate runtime and support packages.
 # Keep SQM and QoSify out: QoSmate is the only traffic shaper in this image.
@@ -75,6 +79,7 @@ htop
 nano
 curl
 iperf3
+etherwake
 ethtool-full
 tcpdump-mini
 iwinfo

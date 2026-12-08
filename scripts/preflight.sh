@@ -57,6 +57,7 @@ for no, line in enumerate(pkg_file.read_text().splitlines(), 1):
 
 required = {
     "adguardhome", "tailscale", "qosmate", "luci-app-qosmate",
+    "etherwake", "miniupnpd-nftables", "luci-app-upnp",
     "ethtool-full", "kmod-tcp-bbr", "kmod-sched",
     "kmod-sched-core", "kmod-sched-cake", "kmod-ifb"
 }
@@ -237,15 +238,113 @@ step "Verify resolved package and target configuration"
 cd "$ROOT/openwrt"
 grep -q '^CONFIG_TARGET_qualcommbe=y$' .config || fail "qualcommbe target not selected"
 grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config || fail "ipq95xx subtarget not selected"
-for pkg in adguardhome tailscale qosmate luci-app-qosmate ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
+for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake miniupnpd-nftables luci-app-upnp ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
   grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved: ${pkg}"
 done
 n="$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET:-qualcommbe}_${SUBTARGET:-ipq95xx}_DEVICE_.*=y" .config || true)"
 [[ "$n" -eq "${EXPECTED_DEVICES:-6}" ]] || fail "expected ${EXPECTED_DEVICES:-6} device profiles, found $n"
 grep -q '^CONFIG_ETHTOOL_NETLINK=y$' target/linux/generic/config-6.18 || fail "CONFIG_ETHTOOL_NETLINK is not enabled in Linux 6.18"
-if grep -q '^CONFIG_PACKAGE_\(sqm-scripts\|luci-app-sqm\|qosify\|tc-tiny\)=y$' .config; then
+if grep -q '^CONFIG_PACKAGE_\(sqm-scripts\|luci-app-sqm\|qosify\|tc-tiny\)=y
+
+step "Check resolved kernel and ath11k patch-series numbering"
+python3 - <<'PY'
+from pathlib import Path
+import sys
+
+directories = {
+    "Qualcomm kernel": Path("target/linux/qualcommbe/patches-6.18"),
+    "ath11k/mac80211": Path("package/kernel/mac80211/patches/ath11k"),
+}
+for label, directory in directories.items():
+    if not directory.is_dir():
+        sys.exit(f"{label} patch directory missing: {directory}")
+    seen = {}
+    for patch in sorted(directory.glob("*.patch")):
+        prefix = patch.name[:4]
+        if not prefix.isdigit():
+            continue
+        if prefix in seen:
+            message = f"{label} repeats numeric prefix {prefix}: {seen[prefix]} and {patch.name}"
+            if label == "Qualcomm kernel":
+                sys.exit(message)
+            # The inherited ath11k patch directory already contains upstream
+            # and local patches with repeated numeric prefixes. Preserve their
+            # established filenames/order; the mac80211 package prepare step
+            # below is the authoritative patch-application check.
+            print("WARNING: " + message)
+        else:
+            seen[prefix] = patch.name
+    print(f"{label}: {len(seen)} distinct numeric prefixes")
+PY
+endstep
+
+step "Prepare and apply the complete Linux kernel patch series"
+# This extracts and patches the kernel source tree but does not compile it.
+make target/linux/prepare -j1 V=s
+kernel_config_fragment="target/linux/qualcommbe/config-6.18"
+for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
+  grep -Fxq "$symbol=y" "$kernel_config_fragment" || fail "Cortex-A73 workaround missing after target-kernel preparation: $symbol"
+done
+edma_patch_dir="target/linux/qualcommbe/patches-6.18"
+[[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
+[[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 0371 follow-up missing"
+jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
+grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"
+grep -Fq 'spi-tx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC TX quad width missing"
+endstep
+
+step "Apply ath11k/mac80211 patches without compiling the package"
+# Package prepare applies the full upstream and custom Wi-Fi patch series.
+make package/kernel/mac80211/prepare -j1 V=s
+endstep
+
+step "Verify AdGuard Home and Tailscale feed sources"
+adguard_makefile="package/feeds/packages/adguardhome/Makefile"
+tailscale_makefile="package/feeds/packages/tailscale/Makefile"
+tailscale_init="package/feeds/packages/tailscale/files/tailscale.init"
+grep -Fxq 'PKG_VERSION:=1.0.2' "$adguard_makefile" || fail "AdGuard Home 1.0.2 backport missing"
+grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.4"
+grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package release bump missing"
+grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
+grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
+grep -Fq 'service_stopped()' "$tailscale_init" || fail "Tailscale cleanup hook missing"
+# Download only: verify source URLs and hashes without requiring build_dir host extractors.
+make package/feeds/packages/adguardhome/download -j1 V=s
+make package/feeds/packages/tailscale/download -j1 V=s
+endstep
+
+step "Verify iwinfo PR #51 source-device check"
+grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}$' "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
+grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" ||
+  grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport' "$ROOT/build-info.env" ||
+  fail "iwinfo PR #51 device-ID source was not verified"
+endstep
+
+step "Validate exact Tailscale IPv6 files from the live router"
+for path in \
+  files/etc/nftables.d/20-ts-laptop-v6-set.nft \
+  files/etc/ts-laptop-v6-forward.nft \
+  files/usr/sbin/ts-laptop-v6-update \
+  files/etc/crontabs/root; do
+  [[ -f "$ROOT/$path" ]] || fail "missing exact live-router file: $path"
+done
+[[ -x "$ROOT/files/usr/sbin/ts-laptop-v6-update" ]] || fail "Tailscale IPv6 updater must be executable"
+sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
+grep -Eq '^\*/5[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
+endstep
+
+step "Final protected-file audit"
+cd "$ROOT"
+scripts/verify-protected-wifi.sh
+echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+endstep
+ .config; then
   fail "SQM/QoSify/tc-tiny unexpectedly selected"
 fi
+upnp_defaults="$ROOT/openwrt/feeds/packages/net/miniupnpd/files/upnpd.config"
+[[ -f "$upnp_defaults" ]] || fail "miniupnpd default UCI configuration missing"
+grep -Eq '^[[:space:]]*option[[:space:]]+enabled[[:space:]]+0([[:space:]]|$)' "$upnp_defaults" || fail "UPnP daemon must remain disabled by default"
+grep -Eq '^[[:space:]]*option[[:space:]]+secure_mode[[:space:]]+1([[:space:]]|$)' "$upnp_defaults" || fail "UPnP secure_mode must remain enabled by default"
 endstep
 
 step "Check resolved kernel and ath11k patch-series numbering"
