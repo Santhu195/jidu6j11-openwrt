@@ -1,0 +1,20 @@
+From 4380000000000000000000000000000000000001 Mon Sep 17 00:00:00 2001
+From: JIDU6611 Integration <noreply@github.com>
+Date: Tue, 8 Dec 2026 19:30:00 +0530
+Subject: [PATCH] qualcommbe: enable QPIC quad mode on JioRouter AX6000
+
+The JIDU6J11 DTS routes the QPIC data bus on GPIO0-3. Declare four-bit
+RX/TX bus widths so the QPIC quad-mode backport can use the four data
+lanes. No ART, BDF, calibration, partition or Wi-Fi properties change.
+---
+diff --git a/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi b/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
+--- a/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
++++ b/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
+@@ -389,5 +389,7 @@
+ 	flash@0 {
+ 		compatible = "spi-nand";
+ 		reg = <0>;
++		spi-rx-bus-width = <4>;
++		spi-tx-bus-width = <4>;
+ 		#address-cells = <1>;
+ 		#size-cells = <1>;
