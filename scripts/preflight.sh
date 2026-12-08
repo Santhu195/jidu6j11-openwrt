@@ -160,7 +160,7 @@ required_rules = {
     "Rubylight_Direct": ("src_port", "47998-48010"),
 }
 for name, (match_key, match_value) in required_rules.items():
-    block = re.search(rf"^config rule\\s+option name '{name}'(.*?)(?=^config rule|\\Z)",
+    block = re.search(rf"^config rule\s+option name '{name}'(.*?)(?=^config rule|\Z)",
                       qos_text, re.S | re.M)
     if not block:
         sys.exit(f"QoSmate CS4 rule missing: {name}")
@@ -171,7 +171,7 @@ for name, (match_key, match_value) in required_rules.items():
         "option enabled '1'" not in body):
         sys.exit(f"QoSmate CS4 rule is incomplete or misdirected: {name}")
 
-rubylight = re.search(r"^config rule\\s+option name 'Rubylight_Direct'(.*?)(?=^config rule|\\Z)",
+rubylight = re.search(r"^config rule\s+option name 'Rubylight_Direct'(.*?)(?=^config rule|\Z)",
                       qos_text, re.S | re.M)
 if not rubylight or "list src_ip '192.168.10.148'" not in rubylight.group(1):
     sys.exit("Rubylight_Direct source IP match changed")
