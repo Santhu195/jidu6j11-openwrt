@@ -119,6 +119,7 @@ if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
 expected_cake = {
     "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch",
     "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
+    "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch",
     "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
     "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
     "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch",
@@ -132,8 +133,6 @@ cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 if present_cake != expected_cake:
     sys.exit("CAKE_MQ inventory must match PR #27039: 701-04/701-05/708/709/728-01/728-02/730-01..04")
-if any(name.startswith("707-") for name in present_cake):
-    sys.exit("CAKE_MQ patch 707 must remain excluded")
 
 expected_gso = {
     "652-v7.4-net-make-room-for-the-tunnel-header-in-skb_segment_list.patch",
@@ -150,6 +149,7 @@ if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch
 print("Package selections and pinned standalone package commits look consistent.")
 print("Local patches have mail headers and LF line endings.")
 print("Build 1 Qualcomm replacement and Build 2 staged CAKE_MQ patch inventory look consistent.")
+print("Optional cake-707 experiment is staged but only applied when selected in workflow_dispatch.")
 PY
 endstep
 
