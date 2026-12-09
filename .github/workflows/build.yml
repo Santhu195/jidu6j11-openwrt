@@ -61,6 +61,14 @@ jobs:
             libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig \
             unzip zlib1g-dev file wget libelf-dev ccache tree zstd
 
+      - name: Restore latest OpenWrt download cache for preflight
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/dl
+          key: openwrt-dl-${{ github.run_id }}-preflight
+          restore-keys: |
+            openwrt-dl-
+
       - name: Run fast source, kernel and package-patch preflight
         run: bash scripts/preflight.sh
 
