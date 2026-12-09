@@ -24,7 +24,7 @@ for label, path, bus in BDFS:
     data = path.read_bytes()
     pattern = re.compile(
         rb"bus=" + bus +
-        rb",qmi-chip-id=0,qmi-board-id=255,variant=([A-Z0-9]+)"
+        rb",qmi-chip-id=0,qmi-board-id=255,variant=([A-Za-z0-9]+)"
     )
     found_list = [item.decode("ascii") for item in pattern.findall(data)]
     found = set(found_list)
