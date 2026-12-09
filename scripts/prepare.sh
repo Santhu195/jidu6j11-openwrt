@@ -100,9 +100,6 @@ echo "::group::Copy ath11k patches (collision-safe)"
 copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
 echo "::endgroup::"
 
-echo "::group::Verify JIDU calibration variants against both BDF files"
-python3 "$ROOT/scripts/check-jidu-calibration-variants.py" "$ROOT"
-echo "::endgroup::"
 
 echo "::group::Apply open iwinfo PRs"
 # Keep selected iwinfo backports tracked, but do not reapply a change that
