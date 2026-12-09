@@ -100,6 +100,10 @@ echo "::group::Copy ath11k patches (collision-safe)"
 copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
 echo "::endgroup::"
 
+echo "::group::Verify JIDU calibration variants against both BDF files"
+python3 "$ROOT/scripts/check-jidu-calibration-variants.py" "$ROOT"
+echo "::endgroup::"
+
 echo "::group::Apply open iwinfo PRs"
 # Keep selected iwinfo backports tracked, but do not reapply a change that
 # is already present in the exact upstream source revision pinned by OpenWrt.
@@ -297,11 +301,21 @@ if [ -f "$ROOT/config/extra-packages.txt" ]; then
 fi
 
 cat >> .config <<'EOF'
+CONFIG_DEVEL=y
 CONFIG_CCACHE=y
 CONFIG_VERSION_DIST="OpenWrt (unofficial)"
 EOF
 
 make defconfig
+
+# These settings must survive Kconfig resolution; otherwise an empty cache
+# directory could be saved while OpenWrt silently compiles without ccache.
+for symbol in CONFIG_DEVEL CONFIG_CCACHE; do
+  grep -Fxq "${symbol}=y" .config || {
+    echo "::error::${symbol} was dropped by make defconfig; refusing an uncached build"
+    exit 1
+  }
+done
 
 echo "::group::Inspect the exact mac80211 backports source for PR #24658"
 make package/kernel/mac80211/download -j1 V=s

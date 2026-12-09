@@ -346,5 +346,5 @@ endstep
 step "Final protected-file audit"
 cd "$ROOT"
 scripts/verify-protected-wifi.sh
-echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+echo "PRE-FLIGHT PASSED: source and feed preparation, DTS/BDF calibration-key parity, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
 endstep
