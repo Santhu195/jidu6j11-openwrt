@@ -167,6 +167,14 @@ if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-a
 if ('UPSTREAM_730_03="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' not in stage_script or
     'rm -f -- "$UPSTREAM_730_03"' not in stage_script):
     sys.exit("CAKE staging must remove only the exact disputed upstream 730-03 patch")
+if ("replace_known_upstream_709_patch\n" not in stage_script or
+    'expected_upstream_blob="3a4d4c08054ea771f0d3f44fc4eb9804597720ae"' not in stage_script or
+    'copy_patch "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"' in stage_script):
+    sys.exit("CAKE staging must replace only the exact known upstream 709 patch with the local split-GSO-compatible port")
+if not (stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') <
+        stage_script.rindex("\nreplace_known_upstream_709_patch\n") <
+        stage_script.index('copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate')):
+    sys.exit("CAKE 709 replacement must remain after NAT-hash 708 and before CAKE-MQ 707")
 if stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') > stage_script.index('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection'):
     sys.exit("730-04 must be staged after its NAT-hash prerequisite 708")
 
