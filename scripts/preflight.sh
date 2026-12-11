@@ -141,17 +141,20 @@ expected_cake = {
     "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch",
     "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
     "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
+    "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch",
     "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
 }
 cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 cake_stage = os.environ.get("CAKE_MQ_STAGE", "cake-707")
-if cake_stage == "cake-707":
-    expected_cake.add("730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch")
-elif cake_stage != "cake-707-no-73003":
+if cake_stage not in {"cake-707", "cake-707-no-73003"}:
     sys.exit("unsupported CAKE_MQ_STAGE: " + cake_stage)
 if present_cake != expected_cake:
-    sys.exit("CAKE_MQ patch inventory does not match the selected stage: " + cake_stage)
+    sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
+stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
+if ('if [ "$STAGE" = "cake-707" ]; then' not in stage_script or
+    'echo "Omitting 730-03 for the review-driven comparison profile"' not in stage_script):
+    sys.exit("CAKE_MQ stage selection does not guard 730-03 as intended")
 
 expected_gso = {
     "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
