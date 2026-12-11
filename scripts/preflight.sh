@@ -30,6 +30,10 @@ for script in files/etc/uci-defaults/*; do
   [[ -f "$script" ]] || continue
   sh -n "$script" || fail "Shell syntax error: $script"
 done
+for script in files/usr/sbin/*; do
+  [[ -f "$script" ]] || continue
+  sh -n "$script" || fail "Shell syntax error: $script"
+done
 scripts/verify-protected-wifi.sh
 endstep
 
