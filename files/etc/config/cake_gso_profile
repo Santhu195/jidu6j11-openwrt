@@ -1,2 +1,2 @@
 config settings 'main'
-    option profile 'balanced'
+    option profile 'split-gso'

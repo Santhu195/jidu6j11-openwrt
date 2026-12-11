@@ -161,7 +161,7 @@ if ('copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch
 runtime_patch = cake_dir / "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"
 runtime_text = runtime_patch.read_text()
 for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short",
-              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = true",
+              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = false",
               "#include <linux/sysfs.h>"):
     if token not in runtime_text:
         sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
@@ -187,14 +187,18 @@ if not all(path.is_file() for path in (profile_config, profile_helper, profile_i
     sys.exit("CAKE runtime profile config, helper or init service is missing")
 if not os.access(profile_helper, os.X_OK) or not os.access(profile_init, os.X_OK):
     sys.exit("CAKE runtime profile helper and init service must be executable")
-if "option profile 'balanced'" not in profile_config.read_text():
-    sys.exit("CAKE runtime profile must default to balanced")
+if "option profile 'split-gso'" not in profile_config.read_text():
+    sys.exit("CAKE runtime profile must default to split-gso")
+if "option profile 'balanced'" in profile_config.read_text():
+    sys.exit("balanced must remain opt-in, not the persistent boot default")
 helper_text = profile_helper.read_text()
 for token in ("keep_short_gso", "balanced", "split-gso", "apply-config", "modprobe sch_cake"):
     if token not in helper_text:
         sys.exit("CAKE runtime profile helper is missing: " + token)
 if helper_text.index("modprobe sch_cake") > helper_text.index('printf \'%s\\n\' "$VALUE" > "$PARAM"'):
     sys.exit("CAKE runtime profile helper must load sch_cake before writing its parameter")
+if helper_text.count("|| printf 'split-gso'") != 2:
+    sys.exit("CAKE runtime profile helper must use split-gso as both missing-UCI fallbacks")
 init_text = profile_init.read_text()
 if "START=95" not in init_text or "/usr/sbin/cake-gso-profile apply-config" not in init_text:
     sys.exit("CAKE runtime profile init service must apply the saved mode before QoSmate")
@@ -368,6 +372,10 @@ positions = {
 }
 if any(value < 0 for value in positions.values()):
     sys.exit("prepared sch_cake.c is missing the runtime parameter or expected CAKE function")
+if "static bool cake_gso_keep_short = false;" not in source:
+    sys.exit("prepared sch_cake.c must boot with short-GSO retention disabled")
+if "static bool cake_gso_keep_short = true;" in source:
+    sys.exit("prepared sch_cake.c unexpectedly enables short-GSO retention by default")
 if not (positions["runtime flag"] < positions["cake_heapify_up"] and
         positions["runtime setter"] < positions["cake_heapify_up"]):
     sys.exit("CAKE runtime parameter callbacks are not at file scope before cake_heapify_up")

@@ -52,12 +52,26 @@ The backlog-overflow series is a **correctness hardening change**, not a direct 
 
 ### Runtime CAKE GSO mode switch
 
+
+### Updated 730-03 memory-reclaim risk and default
+
+The December 9 review of 730-03 v2 materially changes the risk assessment for this router. It flagged that `cake_drop()` may call `cake_split_head()` while trying to reclaim memory. If the truesize of the generated segments exceeds the original aggregate's truesize, the split can increase `buffer_used` rather than free memory. That can keep the memory-limit loop active, trigger more splitting/allocations and Cobalt work under the qdisc lock, and increase lock hold time and softirq pressure. The review also raised accounting concerns around reconciling `b->packets` after a successful split and updating the `buffer_max_used` watermark. These are review findings to resolve against the exact imported 730-03 source, not proof that every workload will trigger the failure.
+
+The earlier live `ifb-wan` qdisc capture reported a high-water mark of 15,297,920 bytes against a 15,503,360-byte (15,140 KiB) limit—approximately 98.7%—with the other CAKE-MQ children around 12.2–12.4 MB. This is why the concern is treated as reachable on the JIDU6611 ingress path.
+
+Accordingly, `split-gso` is now the boot default. It avoids admitting newly enqueued short GSO aggregates as retained whole packets, reducing exposure to the retained-aggregate memory-reclaim path. It does **not** remove 730-03 or constitute a kernel fix; `balanced` remains available only as a controlled opt-in A/B mode. Do not restore `balanced` as the default until the `cake_drop()` split/reclaim behavior, `b->packets` accounting and `buffer_max_used` handling have been corrected and stress-tested.
+
+For any opt-in `balanced` test, use a controlled window with concurrent multi-stream download and bidirectional load. Watch per-child CAKE memory usage, drops, latency and softirq pressure; return to `split-gso` after the test. The detailed procedure and stop conditions are in `CAKE-GAMING-COMPARISON.md`.
+
+
 The firmware now has one build profile, `cake-707`, with the complete PR #27039 CAKE series including upstream 730-03. The imported 730-03 patch is not modified. A separate local patch, `731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch`, adds a global writable kernel parameter, `/sys/module/sch_cake/parameters/keep_short_gso`, shared by all CAKE instances and CAKE_MQ children.
 
 Two runtime modes are available:
 
-- `balanced` (default, parameter `1`): preserves the original 730-03 behavior, keeping eligible short GSO aggregates whole.
-- `split-gso` (parameter `0`): disables the optimization. New GSO aggregates are split at enqueue; aggregates already queued whole are forced through the existing dequeue-time split path when they reach the head.
+- `split-gso` (default, parameter `0`): disables short-GSO retention. New GSO aggregates are split at enqueue; whole aggregates already queued are split when they reach dequeue.
+- `balanced` (explicit opt-in, parameter `1`): enables the 730-03 behavior, keeping eligible short GSO aggregates whole.
+
+The default is aligned in all three layers: the kernel module's initial boolean is false, `/etc/config/cake_gso_profile` selects `split-gso`, and the helper's missing-UCI fallback is also `split-gso`. The START=95 init service applies this mode before QoSmate starts.
 
 Switch with `cake-gso-profile balanced` or `cake-gso-profile split-gso`; inspect with `cake-gso-profile show`. The helper verifies the sysfs write and then persists the selected value in `/etc/config/cake_gso_profile`. An init service reapplies the setting before QoSmate starts, and sysupgrade preservation is configured. The switch changes only the 730-03 behavior; it does not change CAKE-MQ 707, QoSmate rates, DiffServ4 classification, offload, or qdisc configuration.
 
@@ -103,5 +117,5 @@ Do not accept a candidate that increases p95/p99 latency, creates new packet los
 - The existing Wi-Fi AP RPS hotplug now retries once after 3 seconds, without enabling the generic packet-steering service or changing wired RPS/XPS.
 - Preflight checks the delayed RPS retry and the CAKE runtime-control patch, helper, init service and persistent config.
 - GitHub Actions push preflight is enabled for this branch.
-- The upstream 730-03 patch remains unchanged; local patch 731 adds only the runtime switch. Default mode is `balanced`.
+- The upstream 730-03 patch remains unchanged; local patch 731 adds only the runtime switch. Default mode is `split-gso`; `balanced` is an explicit controlled-test opt-in.
 - No BDF, regulatory, TX-power, EDMA, ath11k, QoSmate rates/classification, offload setting or Tailscale setting has been changed. The separate `integrate/jidu6611-cake-27039` branch remains untouched.

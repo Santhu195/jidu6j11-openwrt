@@ -12,8 +12,8 @@ Usage:
   cake-gso-profile split-gso
 
 Profiles:
-  balanced  Keep eligible short GSO aggregates whole (default; 730-03 behavior).
-  split-gso Split GSO aggregates at enqueue (runtime equivalent of disabling 730-03).
+  split-gso Split GSO aggregates at enqueue (default; avoids retaining short GSO aggregates).
+  balanced  Keep eligible short GSO aggregates whole (opt-in; 730-03 behavior).
 EOF
 }
 
@@ -61,7 +61,7 @@ apply_profile() {
 }
 
 show_profile() {
-    configured="$(uci -q get "$UCI_KEY" 2>/dev/null || printf 'balanced')"
+    configured="$(uci -q get "$UCI_KEY" 2>/dev/null || printf 'split-gso')"
     printf 'Configured profile: %s\n' "$configured"
 
     if [ -r "$PARAM" ]; then
@@ -89,7 +89,7 @@ set_profile() {
 }
 
 apply_config() {
-    profile="$(uci -q get "$UCI_KEY" 2>/dev/null || printf 'balanced')"
+    profile="$(uci -q get "$UCI_KEY" 2>/dev/null || printf 'split-gso')"
     apply_profile "$profile"
     echo "Applied persistent CAKE GSO profile: $profile"
 }

@@ -2,9 +2,10 @@ From: JIDU6611 local integration
 Subject: [PATCH] net/sched: sch_cake: add runtime control for short GSO aggregates
 
 Expose the 730-03 short-GSO aggregate optimization as a writable kernel
-parameter. The default remains enabled, preserving the existing cake-707
-behavior. Disabling the parameter makes new GSO aggregates split at enqueue
-and causes already-queued whole aggregates to split when they reach dequeue.
+parameter. The default is disabled so short GSO aggregates are not retained in CAKE
+queues by default. Enabling the parameter opts into the 730-03 whole-aggregate
+behavior. With the parameter disabled, new GSO aggregates are split at enqueue;
+whole aggregates already queued are split when they reach dequeue.
 The parameter is global to all CAKE instances, including cake_mq children.
 
 The setter/getter use READ_ONCE/WRITE_ONCE so a live switch is observed
@@ -21,7 +22,7 @@ without changing qdisc instances or taking their locks.
  #include <net/flow_dissector.h>
  
 +/* Runtime switch shared by all CAKE instances, including cake_mq children. */
-+static bool cake_gso_keep_short = true;
++static bool cake_gso_keep_short = false;
 +
 +static int cake_gso_keep_short_set(const char *val,
 +                                   const struct kernel_param *kp)
