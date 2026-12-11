@@ -81,7 +81,7 @@ replace_known_upstream_709_patch() {
     exit 1
   fi
 
-  temporary="$destination.local-port.${BASHPID:-$}"
+  temporary="$(mktemp "${destination}.local-port.XXXXXX")"
   if ! cp -p "$source" "$temporary"; then
     rm -f -- "$temporary"
     echo "::error::Failed to stage local CAKE 709 replacement"
