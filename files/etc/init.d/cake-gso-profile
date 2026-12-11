@@ -1,0 +1,8 @@
+#!/bin/sh /etc/rc.common
+# Load and apply the persisted CAKE GSO mode before QoSmate creates CAKE qdiscs.
+START=95
+STOP=10
+
+start() {
+    /usr/sbin/cake-gso-profile apply-config
+}
