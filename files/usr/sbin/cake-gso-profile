@@ -19,11 +19,26 @@ EOF
 
 profile_value() {
     case "$1" in
-        balanced) VALUE=1; EXPECTED=Y ;;
-        split-gso) VALUE=0; EXPECTED=N ;;
+        balanced) VALUE=1 ;;
+        split-gso) VALUE=0 ;;
         *)
             echo "Unknown CAKE GSO profile: $1" >&2
             return 2
+            ;;
+    esac
+}
+
+verify_profile_readback() {
+    profile="$1"
+    actual="$2"
+
+    case "$profile:$actual" in
+        balanced:Y|balanced:1|split-gso:N|split-gso:0)
+            return 0
+            ;;
+        *)
+            echo "CAKE profile write verification failed: requested $profile, kernel reports $actual" >&2
+            return 1
             ;;
     esac
 }
@@ -54,10 +69,7 @@ apply_profile() {
     printf '%s\n' "$VALUE" > "$PARAM"
 
     actual="$(cat "$PARAM")"
-    if [ "$actual" != "$EXPECTED" ]; then
-        echo "CAKE profile write verification failed: requested $profile, kernel reports $actual" >&2
-        return 1
-    fi
+    verify_profile_readback "$profile" "$actual"
 }
 
 show_profile() {
