@@ -50,6 +50,15 @@ The backlog-overflow series is a **correctness hardening change**, not a direct 
 - The v17 4/4 discussion still needs a maintainer-confirmed answer for the extra reservation `2 * max(segment_sum, original_len)`. The concern is whether qdisc-lock serialization already prevents the concurrent accounting case that motivated the factor of two. This changes the available ancestor headroom and could cause avoidable split refusals/drops. Do not freeze v17 into the firmware without a newer revision or explicit upstream resolution.
 - The series is based on net-next, not the exact OpenWrt Linux 6.18 source. Even after the review issue is resolved, it must be rebased/backported as a complete set onto the exact source used by this branch.
 
+### Review-driven CAKE profiles
+
+Two profiles are now available through manual workflow dispatch:
+
+- `cake-707`: unchanged comparison baseline, including the existing local 730-03 patch.
+- `cake-707-no-73003`: same patch set except it does not stage 730-03. This is the first candidate to measure against the baseline in light of Toke's explicit request to drop 730-03 from the per-packet-cost series.
+
+The second profile is not a replacement default. It is an A/B test of the contested optimization. The v17 backlog-overflow patches are not included in either profile until their review question is resolved and their interaction with the selected 730-03 decision is reconciled.
+
 ### 730-03 review concern
 
 The short-GSO whole-aggregate patch reduces segmentation and per-packet work, but changes the granularity at which one flow's bytes can leave the queue. It also adds complex enqueue/dequeue splitting, memory accounting, drop-path and parent-backlog bookkeeping.
