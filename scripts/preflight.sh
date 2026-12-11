@@ -153,8 +153,9 @@ if present_cake != expected_cake:
     sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
 if ('if [ "$STAGE" = "cake-707" ]; then' not in stage_script or
-    'echo "Omitting 730-03 for the review-driven comparison profile"' not in stage_script):
-    sys.exit("CAKE_MQ stage selection does not guard 730-03 as intended")
+    'remove_imported_patch ' not in stage_script or
+    'Refusing to remove an imported CAKE patch with unexpected content' not in stage_script):
+    sys.exit("CAKE_MQ stage selection does not safely remove imported 730-03")
 
 expected_gso = {
     "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
