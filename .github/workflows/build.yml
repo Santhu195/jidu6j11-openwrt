@@ -6,6 +6,7 @@ on:
       - experiment/jidu6611-mainline-gaming
       - experiment/gaming-phase1
       - integrate/jidu6611-cake-27039
+      - integrate/new-gaming-changes
   workflow_dispatch:
     inputs:
       force:
