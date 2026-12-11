@@ -26,8 +26,9 @@ Do not change these values while testing a Wi-Fi/RPS candidate. For CAKE source 
 Test in this order, with the same baseline firmware/configuration where possible:
 
 1. **RPS retry only:** delayed second application of `RPS=f` on newly created Wi-Fi AP interfaces. Do not change CAKE patches.
-2. **CAKE patch candidate:** only after the backlog-overflow series has a resolved upstream review and a coordinated 730-03 decision. Build as a separate image; never overwrite the baseline release.
-3. **Combined candidate:** only after the isolated RPS and CAKE results are understood. This helps identify interactions.
+2. **730-03 review candidate:** manually build `cake-707-no-73003`, which omits only 730-03 and retains the rest of the current CAKE_MQ set. Compare it with the `cake-707` baseline using the same tests. This isolates whether the extra GSO complexity provides a repeatable gaming benefit.
+3. **Backlog-overflow candidate:** only after a newer upstream series or explicit review resolution settles the v17 reservation concern, and after the full four-patch series is reconciled with the 730-03 decision. Build as a separate image; never overwrite the baseline release.
+4. **Combined candidate:** only after the isolated RPS and CAKE results are understood. This helps identify interactions.
 
 Do not enable generic packet steering or flow offload during the initial comparison.
 
