@@ -1,2 +1,0 @@
-config settings 'main'
-    option profile 'split-gso'

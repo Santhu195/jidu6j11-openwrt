@@ -141,79 +141,44 @@ expected_cake = {
     "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch",
     "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
     "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
-    "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch",
     "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
-    "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch",
 }
 cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 cake_stage = os.environ.get("CAKE_MQ_STAGE", "cake-707")
 if cake_stage != "cake-707":
-    sys.exit("the firmware must use the single cake-707 image with runtime GSO mode switching")
+    sys.exit("the firmware must use the single cake-707 image")
 if present_cake != expected_cake:
     sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
-if ('copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' not in stage_script or
-    'copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"' not in stage_script or
-    'remove_imported_patch' in stage_script):
-    sys.exit("CAKE runtime switch patch must be layered after the unchanged PR #27039 730-03 patch")
+if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"' not in stage_script or
+    'copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' in stage_script or
+    'copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"' in stage_script):
+    sys.exit("CAKE patch staging must retain 730-04 and exclude 730-03/731")
+if stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') > stage_script.index('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection'):
+    sys.exit("730-04 must be staged after its NAT-hash prerequisite 708")
 
-runtime_patch = cake_dir / "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"
-runtime_text = runtime_patch.read_text()
-for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short",
-              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = false",
-              "kstrtobool(val, &enabled)", "sysfs_emit(buffer", "0644);",
-              "#include <linux/sysfs.h>"):
-    if token not in runtime_text:
-        sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
-if not re.search(
-    r"static const struct kernel_param_ops\s+cake_gso_keep_short_ops\s*=\s*\{.*?\+\s*\.get\s*=\s*cake_gso_keep_short_get\s*,.*?\+\s*\};",
-    runtime_text, re.S
-):
-    sys.exit("CAKE runtime-switch kernel_param_ops initializer is incomplete")
-param_decl = runtime_text.find("+static bool cake_gso_keep_short = false;")
-conntrack_include = runtime_text.find("#if IS_ENABLED(CONFIG_NF_CONNTRACK)")
-if param_decl < 0 or conntrack_include < 0 or param_decl > conntrack_include:
-    sys.exit("CAKE runtime parameter must be added at file scope with the top-level includes")
+removed_runtime_files = (
+    root / "files/usr/sbin/cake-gso-profile",
+    root / "files/etc/init.d/cake-gso-profile",
+    root / "files/etc/config/cake_gso_profile",
+)
+if any(path.exists() for path in removed_runtime_files):
+    sys.exit("obsolete 730-03/731 runtime helper, init service or UCI profile remains")
+defaults_text = (root / "files/etc/uci-defaults/98-enable-router-services").read_text()
+if "cake-gso-profile" in defaults_text:
+    sys.exit("obsolete CAKE GSO runtime service remains in first-boot enablement")
+if "/etc/config/cake_gso_profile" in (root / "files/etc/sysupgrade.conf").read_text():
+    sys.exit("obsolete CAKE GSO runtime UCI file remains in sysupgrade preservation")
+capture_text = (root / "files/usr/sbin/capture-gaming-qos").read_text()
+if any(token in capture_text for token in ("cake-gso-profile", "cake_gso_profile", "keep_short_gso")):
+    sys.exit("gaming capture script still references removed 730-03/731 runtime telemetry")
 import subprocess
-patch_check = subprocess.run(["git", "apply", "--numstat", str(runtime_patch)],
+patch_check = subprocess.run(["git", "apply", "--numstat",
+                              str(cake_dir / "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch")],
                              text=True, capture_output=True)
 if patch_check.returncode:
-    sys.exit("malformed CAKE runtime-switch patch: " + patch_check.stderr.strip())
-
-profile_config = root / "files/etc/config/cake_gso_profile"
-profile_helper = root / "files/usr/sbin/cake-gso-profile"
-profile_init = root / "files/etc/init.d/cake-gso-profile"
-if not all(path.is_file() for path in (profile_config, profile_helper, profile_init)):
-    sys.exit("CAKE runtime profile config, helper or init service is missing")
-if not os.access(profile_helper, os.X_OK) or not os.access(profile_init, os.X_OK):
-    sys.exit("CAKE runtime profile helper and init service must be executable")
-if "option profile 'split-gso'" not in profile_config.read_text():
-    sys.exit("CAKE runtime profile must default to split-gso")
-if "option profile 'balanced'" in profile_config.read_text():
-    sys.exit("balanced must remain opt-in, not the persistent boot default")
-helper_text = profile_helper.read_text()
-for token in ("keep_short_gso", "balanced", "split-gso", "apply-config", "modprobe sch_cake"):
-    if token not in helper_text:
-        sys.exit("CAKE runtime profile helper is missing: " + token)
-if helper_text.index("modprobe sch_cake") > helper_text.index('printf \'%s\\n\' "$VALUE" > "$PARAM"'):
-    sys.exit("CAKE runtime profile helper must load sch_cake before writing its parameter")
-if helper_text.count("|| printf 'split-gso'") != 2:
-    sys.exit("CAKE runtime profile helper must use split-gso as both missing-UCI fallbacks")
-for token in ("balanced:Y|balanced:1|split-gso:N|split-gso:0", "verify_profile_readback"):
-    if token not in helper_text:
-        sys.exit("CAKE runtime profile helper must accept both bool sysfs readback forms: " + token)
-if "actual=\"$(cat \"$PARAM\")\"" not in helper_text:
-    sys.exit("CAKE runtime profile helper must verify the value read back from sysfs")
-init_text = profile_init.read_text()
-if ("START=95" not in init_text or "modprobe sch_cake" not in init_text or
-    init_text.index("modprobe sch_cake") > init_text.index("/usr/sbin/cake-gso-profile apply-config")):
-    sys.exit("CAKE runtime profile START=95 service must load sch_cake before applying the saved mode")
-defaults_text = (root / "files/etc/uci-defaults/98-enable-router-services").read_text()
-if "cake-gso-profile" not in defaults_text:
-    sys.exit("CAKE runtime profile service is not enabled by first-boot defaults")
-if "/etc/config/cake_gso_profile" not in (root / "files/etc/sysupgrade.conf").read_text():
-    sys.exit("selected CAKE runtime profile is not preserved across sysupgrade")
+    sys.exit("malformed retained 730-04 patch: " + patch_check.stderr.strip())
 
 expected_gso = {
     "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
@@ -372,21 +337,11 @@ candidates = list(Path("build_dir").glob("target-*/linux-*/linux-*/net/sched/sch
 if len(candidates) != 1:
     sys.exit(f"expected one prepared sch_cake.c, found {len(candidates)}")
 source = candidates[0].read_text()
-positions = {
-    "runtime flag": source.find("static bool cake_gso_keep_short = false;"),
-    "runtime setter": source.find("static int cake_gso_keep_short_set("),
-    "cake_heapify_up": source.find("static void cake_heapify_up("),
-}
-if any(value < 0 for value in positions.values()):
-    sys.exit("prepared sch_cake.c is missing the runtime parameter or expected CAKE function")
-if "static bool cake_gso_keep_short = false;" not in source:
-    sys.exit("prepared sch_cake.c must boot with short-GSO retention disabled")
-if "static bool cake_gso_keep_short = true;" in source:
-    sys.exit("prepared sch_cake.c unexpectedly enables short-GSO retention by default")
-if not (positions["runtime flag"] < positions["cake_heapify_up"] and
-        positions["runtime setter"] < positions["cake_heapify_up"]):
-    sys.exit("CAKE runtime parameter callbacks are not at file scope before cake_heapify_up")
-print("CAKE runtime parameter declarations are at file scope in the prepared kernel source.")
+if "static bool cake_flow_active(" not in source:
+    sys.exit("prepared sch_cake.c is missing retained 730-04 active-flow lookup optimization")
+if "gso_whole" in source or "cake_gso_dequeue_whole" in source or "cake_split_head(" in source:
+    sys.exit("prepared sch_cake.c unexpectedly contains removed 730-03 whole-aggregate split lifecycle")
+print("Retained 730-04 is present in prepared sch_cake.c; removed 730-03 lifecycle symbols are absent.")
 PY
 kernel_config_fragment="target/linux/qualcommbe/config-6.18"
 for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do

@@ -23,29 +23,14 @@ Do not change these values while testing a Wi-Fi/RPS candidate. For CAKE source 
 
 ## Candidate isolation
 
-Test in this order, with the same baseline firmware/configuration where possible:
+Test one change at a time, with the same baseline firmware/configuration wherever possible:
 
-1. **RPS retry only:** delayed second application of `RPS=f` on newly created Wi-Fi AP interfaces. Do not change CAKE patches.
-2. **730-03 runtime candidate:** use the same firmware for both modes. The boot and test baseline is `split-gso`; verify it with `cake-gso-profile show`. Test `balanced` only in a controlled maintenance window, under a deliberate high-concurrency memory-pressure workload (multi-stream download plus bidirectional throughput/LibreQoS testing). Capture memory usage, CAKE drops, softirq load and latency while testing, then return to `split-gso`. The `split-gso` mode disables whole-aggregate retention while leaving upstream 730-03 and the rest of CAKE_MQ compiled in. This is a behavioral A/B test without firmware rebuilds, qdisc recreation or reboot.
-3. **Backlog-overflow candidate:** only after a newer upstream series or explicit review resolution settles the v17 reservation concern, and after the full four-patch series is reconciled with the 730-03 decision. Build as a separate image; never overwrite the baseline release.
-4. **Combined candidate:** only after the isolated RPS and CAKE results are understood. This helps identify interactions.
+1. **Baseline capture:** record ordinary CAKE-MQ behavior with the repository's standard split-GSO handling. There is no 730-03 whole-aggregate optimization or 731 runtime selector in this build.
+2. **RPS retry:** evaluate the delayed second application of `RPS=f` on newly created Wi-Fi AP interfaces. Do not change CAKE patches during this test.
+3. **Backlog-overflow candidate:** only after a newer upstream series or explicit review resolution settles the v17 reservation concern. Backport and test all four patches together against the retained CAKE patch stack.
+4. **Combined candidate:** only after isolated RPS and backlog-overflow results are understood.
 
 Do not enable generic packet steering or flow offload during the initial comparison.
-
-
-### GSO mode safety gate
-
-The default profile is **`split-gso`**. The local 731 switch initializes the kernel parameter to disabled, the UCI conffile persists `split-gso`, and the helper uses the same fallback if the UCI option is absent. The init service applies that setting before QoSmate creates CAKE qdiscs.
-
-This is a risk reduction, not a fix to 730-03: the optimization remains in the kernel and `balanced` remains available as an explicit runtime opt-in. An earlier live `ifb-wan` qdisc capture reported one CAKE-MQ child reaching 15,297,920 bytes against a 15,503,360-byte (15,140 KiB) buffer limit—about 98.7%—with the other children around 12.2–12.4 MB. That makes memory-reclaim behavior worth treating as a live-router concern rather than a purely theoretical stress case.
-
-Do not use `balanced` as the normal boot profile until the 730-03 `cake_drop()` memory-reclaim path has been reviewed/fixed and the accounting concerns are resolved. For any controlled opt-in test, monitor:
-
-```sh
-watch -n 1 "tc -s qdisc show dev ifb-wan | grep -E 'parent|memory used|dropped|pk_delay|av_delay'"
-```
-
-Stop the test if memory repeatedly reaches the configured limit with drop bursts or softirq stalls. Switching back to `split-gso` disables retention for newly enqueued GSO aggregates; already queued whole aggregates still follow the patch's dequeue-time split handling until they drain.
 
 ## Test matrix
 

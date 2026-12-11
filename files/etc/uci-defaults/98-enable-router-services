@@ -1,7 +1,7 @@
 #!/bin/sh
 # Enable the packaged router services at first boot. Their conffiles remain
 # managed by their packages and user changes are preserved on sysupgrade.
-for service in adguardhome tailscale qosmate cake-gso-profile; do
+for service in adguardhome tailscale qosmate; do
     [ -x "/etc/init.d/$service" ] && "/etc/init.d/$service" enable
 done
 exit 0

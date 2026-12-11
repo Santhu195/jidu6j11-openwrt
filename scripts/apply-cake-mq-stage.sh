@@ -10,7 +10,7 @@ STAGE="${CAKE_MQ_STAGE:-cake-707}"
   exit 1
 }
 [ "$STAGE" = "cake-707" ] || {
-  echo "::error::Unsupported CAKE_MQ stage: $STAGE (the runtime switch is built into cake-707)"
+  echo "::error::Unsupported CAKE_MQ stage: $STAGE"
   exit 1
 }
 
@@ -45,13 +45,13 @@ copy_patch "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segme
 copy_patch "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch" "target/linux/generic/hack-6.18"
 copy_patch "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch" "target/linux/generic/hack-6.18"
 
-# Single integrated image: CAKE-MQ 707 rate sharing plus the reviewed 730 set.
+# Single integrated image: CAKE-MQ 707 rate sharing and independent CAKE
+# scheduling/flow-hash improvements. The disputed whole-aggregate GSO
+# retention patch 730-03 and its local runtime switch 731 are deliberately
+# excluded; standard CAKE split-GSO handling remains in use.
 copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch" "target/linux/generic/hack-6.18"
 copy_patch "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch" "target/linux/generic/pending-6.18"
 copy_patch "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch" "target/linux/generic/pending-6.18"
-copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
 copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
-# This local patch adds the live sysfs control; 730-03 itself remains byte-identical to PR #27039.
-copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch" "target/linux/generic/pending-6.18"
 
-echo "CAKE_MQ stage selected: $STAGE (runtime short-GSO control enabled)"
+echo "CAKE_MQ stage selected: $STAGE (standard split-GSO behavior; 730-03/731 excluded)"

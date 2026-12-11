@@ -2,7 +2,7 @@
 
 ## Decision
 
-Do **not** stage the current upstream backlog-overflow series into the JIDU6611 firmware yet. The newest posting found is Jamal Hadi Salim's net-next v17 0/4, posted 2026-12-10. Its final CAKE split-admission reservation still has an unresolved review question. Wait for the next revision or explicit resolution, then rebase the complete series together with this branch's CAKE-MQ/GSO patches.
+Do **not** stage the current upstream backlog-overflow series into the JIDU6611 firmware yet. The newest posting found is Jamal Hadi Salim's net-next v17 0/4, posted 2026-12-10. Its final CAKE split-admission reservation still has an unresolved review question. Wait for the next revision or explicit resolution, then rebase the complete series together with this branch's CAKE-MQ and standard split-GSO patch stack.
 
 This is a safety gate, not a rejection of the fix. The series addresses a real 32-bit qdisc backlog-accounting wrap and contains important generic-qdisc fixes. It is not a CAKE throughput/latency optimization.
 
@@ -13,7 +13,9 @@ The selected profile remains `CAKE_MQ_STAGE=cake-707`. The staged CAKE series is
 - 701-04 and 701-05
 - 707, 708 and 709
 - 728-01 and 728-02
-- 730-01 through 730-04
+- 730-01, 730-02 and 730-04
+
+The disputed 730-03 whole-short-GSO-aggregate optimization and its local runtime switch 731 have been removed. The baseline uses normal CAKE split-GSO handling.
 
 Do not change the current QoSmate runtime baseline as part of this work:
 - Download: 495000 kbit/s
@@ -45,13 +47,11 @@ In the v17 4/4 discussion on 2026-12-10, Toke questioned why the split reserves:
 
 Jamal explained the intended duplicate-parent case, then acknowledged the qdisc lock may make that extra reservation unnecessary and said he would test further / might send v18. This is not a cosmetic question: it changes the ancestor room check and can lead to unnecessary packet drops under a full backlog. Do not freeze v17 into this firmware until this is resolved in a newer revision or with an upstream-confirmed rationale.
 
-## Interaction with this branch's CAKE 730-03
+## Interaction with the current CAKE baseline
 
-The existing 730-03 patch changes the split-GSO lifecycle: eligible short aggregates may remain whole in the flow queue and be split later at dequeue if COBALT needs per-segment action. The backlog-overflow 4/4 patch also moves split/admission and flow resolution, and adds ancestor accounting around the split.
+The branch no longer carries 730-03 or its local runtime switch 731. There is no retained-whole-GSO-aggregate dequeue/reclaim lifecycle to merge against, and the baseline keeps normal CAKE split-GSO handling.
 
-These must be reconciled as one change. Do not copy v17 4/4 over 730-03, do not disable 730-03 merely to make the patch apply, and do not force-apply hunks. A clean textual apply alone would not prove semantic correctness.
-
-The CAKE per-packet-cost v2 posting itself warned that its split-GSO changes and the backlog-overflow series must be rebased together, whichever lands second.
+The v17 series still changes CAKE classification, GSO split-list handling and split admission, and it also changes shared qdisc/ancestor accounting. It must therefore be reconciled with the actual 6.18.66 source and retained patches 701-04/05, 707/708/709, 728-01/02 and 730-01/02/04. Removing 730-03 reduces semantic overlap; it does not make a partial cherry-pick safe or eliminate the need for full qdisc and ancestor-accounting tests.
 
 ## Separate CAKE hardening series (merged to net-next 2026-10-21)
 
@@ -67,11 +67,11 @@ This is correctness/hardening, not a gaming-latency optimization. In the current
 
 1. Recheck netdev for v18 or a maintainer-confirmed resolution of the v17 reservation question.
 2. Rebase the complete finalized series onto the exact OpenWrt 6.18.66 source plus PR #26498, PR #27039 and this branch's current kernel patch stack.
-3. Reconcile all CAKE hunks against 730-03 and the 701-04/701-05/707-709 patches; keep the selected `cake-707` profile and all unrelated JIDU board/Wi-Fi files unchanged.
+3. Reconcile all CAKE hunks against the retained 701-04/701-05/707-709/728/730-01/02/04 stack; 730-03 and 731 are absent. Keep the selected `cake-707` profile and all unrelated JIDU board/Wi-Fi files unchanged.
 4. Run source preflight, generic/kernel patch application, CAKE-MQ and CAKE tc tests, then the complete six-device firmware build.
 5. On the JIDU6611, compare the unchanged baseline with the candidate under idle, saturated download, saturated upload and Moonlight/Quest 3 streaming. Record loaded RTT p50/p95/p99, jitter, loss, qdisc backlog/drops, CPU/softirq and streaming frame latency. Keep the candidate only if it does not worsen tail latency or introduce drops/stalls.
 
-Until those gates pass, the production CAKE profile remains unchanged.
+Until those gates pass, the production CAKE profile remains unchanged. No 730-03 or 731 runtime behavior is part of this branch baseline.
 
 ## 2026-12-11 follow-up: 730-03 review resolution
 

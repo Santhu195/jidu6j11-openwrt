@@ -1,16 +1,27 @@
 # OpenWrt PR #27039 integration for JIDU6611
 
-The build now merges OpenWrt PR #27039 into the OpenWrt source after merging the JIDU6611 board-support PR #26498. This imports the complete PR source series, including the generic GSO fixes, CAKE_MQ changes (707/708/709/710/728/730), flowtable and IFB changes, firewall4 stacked-device support, PPP lockless transmit changes, and associated 6.18 refreshes for other targets.
+The build merges OpenWrt PR #27039 after the JIDU6611 board-support PR #26498. This brings in generic GSO, CAKE-MQ, flowtable/IFB, firewall4 stacked-device, PPP transmit and related Linux 6.18 updates.
 
-The single firmware profile is `cake-707`: the full PR is merged and the CAKE-MQ rate-sharing patch 707 is included alongside the refreshed 701-04/701-05/708/709/728/730 CAKE set. The imported PR #27039 730-03 patch remains byte-for-byte unchanged. A separate local patch, 731, adds a writable kernel parameter that switches the short-GSO behavior at runtime. This avoids compiling and flashing separate images for the two comparison modes.
+The single firmware profile is `cake-707`. The selected local CAKE patch set is:
+
+- 701-04 and 701-05
+- 707, 708 and 709
+- 728-01 and 728-02
+- 730-01, 730-02 and 730-04
+
+**730-03 and 731 are deliberately excluded.** The 730-03 whole-short-GSO-aggregate optimization adds an alternate split lifecycle and non-trivial dequeue/memory-reclaim accounting. Toke Høiland-Jørgensen requested that it be dropped from the upstream series on 2026-12-07, and subsequent review identified memory-reclaim and accounting risks. We will not maintain a private repair of this optimization in the JIDU6611 firmware. Patch 731 existed only to toggle that behavior and is removed with it.
+
+The firmware therefore uses normal CAKE split-GSO handling. There is no local `keep_short_gso` kernel parameter, `cake-gso-profile` helper, extra init service or UCI profile. The gaming capture script records ordinary qdisc, CPU, IRQ and softnet statistics only.
 
 Important runtime scope:
-- CAKE_MQ 707 changes how the configured shaper rate is distributed between active TX queues. It is now enabled in this experimental profile.
-- Flowtable code is present, but this does not by itself turn software or hardware flow offload on. Keep offload disabled for the initial QoSmate/CS4 gaming validation; exercise flowtable separately if later enabled.
-- PPP lockless transmit only applies when the corresponding PPP data path and eligibility conditions are present. The normal DHCP WAN path does not activate it.
-- GSO, multicast and XFRM fixes are generic correctness code and may only exercise on specific packet paths.
-- The flowtable bridge-PVID portion has an open review concern in PR #27039 about consistency with the legacy xt_FLOWOFFLOAD path. The router's current offload-disabled baseline limits exposure, but this should be revisited before enabling offload.
 
-The default runtime mode is `balanced` (`keep_short_gso=1`), which preserves the existing 730-03 behavior. Select `split-gso` (`keep_short_gso=0`) to split GSO aggregates at enqueue, providing the runtime behavioral comparison requested by Toke Høiland-Jørgensen without removing the upstream patch from the image. Run `cake-gso-profile show`, `cake-gso-profile split-gso` or `cake-gso-profile balanced`; changes take effect immediately and are persisted in `/etc/config/cake_gso_profile`. No qdisc restart or reboot is needed. The mode is restored at boot before QoSmate starts. The backlog-overflow v17 series remains gated pending review.
+- CAKE_MQ 707 changes how the configured shaper rate is distributed between active TX queues.
+- Flowtable code being present does not enable software or hardware flow offload. Keep offload disabled for initial QoSmate/CS4 gaming validation.
+- PPP lockless transmit applies only when the relevant PPP path and eligibility conditions are present. The normal DHCP WAN path does not activate it.
+- The flowtable bridge-PVID portion has an open review concern in PR #27039; revisit before enabling offload.
 
-Do not merge this branch into the established gaming branch or flash it until the full source preflight and JIDU6611 build succeed.
+Preserve the documented QoSmate baseline: 495000 kbit/s download, 390000 kbit/s upload, DiffServ4, CAKE_MQ enabled, ingress autorate disabled, and hardware/software flow offload disabled.
+
+The backlog-overflow v17 series remains gated pending review. Removing 730-03 removes the retained-whole-aggregate lifecycle from the CAKE baseline, but the eventual series must still be backported against the exact Linux 6.18 source and tested as a complete set.
+
+Do not merge this branch into the established gaming branch or flash it until source preflight, the full six-device build and on-router validation succeed.
