@@ -17,8 +17,8 @@ without changing qdisc instances or taking their locks.
  #include <linux/module.h>
 +#include <linux/sysfs.h>
  #include <linux/types.h>
-@@ -1612,3 +1613,37 @@
- #define CAKE_GSO_WHOLE_SHIFT	3
+@@ -72,3 +73,36 @@
+ #include <net/flow_dissector.h>
  
 +/* Runtime switch shared by all CAKE instances, including cake_mq children. */
 +static bool cake_gso_keep_short = true;
@@ -53,9 +53,8 @@ without changing qdisc instances or taking their locks.
 +module_param_cb(keep_short_gso, &cake_gso_keep_short_ops, NULL, 0644);
 +MODULE_PARM_DESC(keep_short_gso,
 +		 "Keep eligible short GSO aggregates whole in CAKE");
-+
- static u64 cake_wire_ns(const struct cake_sched_data *q,
-@@ -1628,3 +1663,3 @@ static bool cake_gso_keep_whole(const struct cake_sched_data *q,
+ #if IS_ENABLED(CONFIG_NF_CONNTRACK)
+@@ -1628,3 +1662,3 @@ static bool cake_gso_keep_whole(const struct cake_sched_data *q,
  {
 -	if (!q->rate_ns)
 +	if (!READ_ONCE(cake_gso_keep_short) || !q->rate_ns)
