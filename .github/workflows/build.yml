@@ -23,6 +23,7 @@ on:
         default: cake-707
         options:
           - cake-707
+          - cake-707-no-73003
   schedule:
     - cron: "30 20 * * *" # 02:00 IST, daily
 
