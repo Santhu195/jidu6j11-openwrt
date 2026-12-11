@@ -104,9 +104,9 @@ OpenWrt only, not posted upstream.
  	struct sk_buff *ack = NULL;
  	ktime_t now = ktime_get();
 +	u32 enq_qlen = sch->q.qlen;
- 	bool same_flow = false;
  	struct cake_tin_data *b;
  	struct cake_flow *flow;
+ 	bool same_flow = false;
  
 +	q->deq_throttled = false;
 +
