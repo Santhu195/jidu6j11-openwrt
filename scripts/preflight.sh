@@ -159,6 +159,17 @@ if any(token in dequeue_patch for token in (
     sys.exit("CAKE 709 still depends on enqueue variables supplied by removed 730-03")
 if "q->deq_throttled = false;" not in dequeue_patch:
     sys.exit("CAKE 709 dequeue-throttle state reset is missing")
+expected_enqueue_context = (
+    "\\tktime_t now = ktime_get();\\n"
+    "+\\tu32 enq_qlen = sch->q.qlen;\\n"
+    " \\tstruct cake_tin_data *b;\\n"
+    " \\tstruct cake_flow *flow;\\n"
+    " \\tbool same_flow = false;\\n"
+)
+if expected_enqueue_context not in dequeue_patch:
+    sys.exit("CAKE 709 enqueue hunk context is not rebased to the source declaration order")
+if "q->config->flow_mode" not in dequeue_patch:
+    sys.exit("CAKE 709 enqueue context does not match the cake_mq config layout")
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
 if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"' not in stage_script or
     'copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' in stage_script or
