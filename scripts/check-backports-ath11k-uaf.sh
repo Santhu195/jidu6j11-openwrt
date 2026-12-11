@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OPENWRT="$ROOT/openwrt"
 MAKEFILE="$OPENWRT/package/kernel/mac80211/Makefile"
 PATCH_DIR="$OPENWRT/package/kernel/mac80211/patches/ath11k"
-ARCHIVE="$OPENWRT/dl/backports-${version:-7.2}.tar.zst"
+ARCHIVE="$OPENWRT/dl/backports-7.2.tar.zst"
 SOURCE_PATCH="$ROOT/experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch"
 DEST_PATCH="$PATCH_DIR/957-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce.patch"
 
