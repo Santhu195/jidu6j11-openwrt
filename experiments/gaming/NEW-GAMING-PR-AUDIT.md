@@ -50,14 +50,18 @@ The backlog-overflow series is a **correctness hardening change**, not a direct 
 - The v17 4/4 discussion still needs a maintainer-confirmed answer for the extra reservation `2 * max(segment_sum, original_len)`. The concern is whether qdisc-lock serialization already prevents the concurrent accounting case that motivated the factor of two. This changes the available ancestor headroom and could cause avoidable split refusals/drops. Do not freeze v17 into the firmware without a newer revision or explicit upstream resolution.
 - The series is based on net-next, not the exact OpenWrt Linux 6.18 source. Even after the review issue is resolved, it must be rebased/backported as a complete set onto the exact source used by this branch.
 
-### Review-driven CAKE profiles
+### Runtime CAKE GSO mode switch
 
-Two profiles are now available through manual workflow dispatch:
+The firmware now has one build profile, `cake-707`, with the complete PR #27039 CAKE series including upstream 730-03. The imported 730-03 patch is not modified. A separate local patch, `731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch`, adds a global writable kernel parameter, `/sys/module/sch_cake/parameters/keep_short_gso`, shared by all CAKE instances and CAKE_MQ children.
 
-- `cake-707`: unchanged comparison baseline, including the existing local 730-03 patch.
-- `cake-707-no-73003`: same patch set except it does not stage 730-03. This is the first candidate to measure against the baseline in light of Toke's explicit request to drop 730-03 from the per-packet-cost series.
+Two runtime modes are available:
 
-The second profile is not a replacement default. It is an A/B test of the contested optimization. Because PR #27039 is merged into the temporary source tree first, the staging script also removes the imported 730-03 file for this profile, but only after byte-for-byte comparison with the reviewed local patch; an unexpected file causes a hard failure. The v17 backlog-overflow patches are not included in either profile until their review question is resolved and their interaction with the selected 730-03 decision is reconciled.
+- `balanced` (default, parameter `1`): preserves the original 730-03 behavior, keeping eligible short GSO aggregates whole.
+- `split-gso` (parameter `0`): disables the optimization. New GSO aggregates are split at enqueue; aggregates already queued whole are forced through the existing dequeue-time split path when they reach the head.
+
+Switch with `cake-gso-profile balanced` or `cake-gso-profile split-gso`; inspect with `cake-gso-profile show`. The helper verifies the sysfs write and then persists the selected value in `/etc/config/cake_gso_profile`. An init service reapplies the setting before QoSmate starts, and sysupgrade preservation is configured. The switch changes only the 730-03 behavior; it does not change CAKE-MQ 707, QoSmate rates, DiffServ4 classification, offload, or qdisc configuration.
+
+This is a runtime behavioral comparison, not a claim that the 730-03 code is removed from the kernel. It avoids flashing separate images and keeps the upstream patch source intact. Toke's review concern remains relevant: the optimization is still experimental and must be justified by controlled JIDU6611/Quest 3 measurements. The v17 backlog-overflow patches remain excluded until their review question is resolved.
 
 ### 730-03 review concern
 
@@ -97,6 +101,7 @@ Do not accept a candidate that increases p95/p99 latency, creates new packet los
 
 - New branch created from `integrate/jidu6611-cake-27039`.
 - The existing Wi-Fi AP RPS hotplug now retries once after 3 seconds, without enabling the generic packet-steering service or changing wired RPS/XPS.
-- Preflight checks the delayed RPS retry.
+- Preflight checks the delayed RPS retry and the CAKE runtime-control patch, helper, init service and persistent config.
 - GitHub Actions push preflight is enabled for this branch.
-- No BDF, regulatory, TX-power, EDMA, ath11k, CAKE kernel patch, QoSmate profile, offload setting or Tailscale setting has been changed by this first integration commit set.
+- The upstream 730-03 patch remains unchanged; local patch 731 adds only the runtime switch. Default mode is `balanced`.
+- No BDF, regulatory, TX-power, EDMA, ath11k, QoSmate rates/classification, offload setting or Tailscale setting has been changed. The separate `integrate/jidu6611-cake-27039` branch remains untouched.
