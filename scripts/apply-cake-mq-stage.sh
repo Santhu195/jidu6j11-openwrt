@@ -37,6 +37,25 @@ copy_patch() {
   echo "Staged CAKE_MQ patch: $2/$1"
 }
 
+remove_imported_patch() {
+  source="$ROOT/experiments/cake-mq/$1"
+  destination="$OPENWRT/$2/$1"
+  if [ ! -s "$source" ]; then
+    echo "::error::Cannot verify imported CAKE_MQ patch without source: $source"
+    exit 1
+  fi
+  if [ -e "$destination" ]; then
+    if ! cmp -s "$source" "$destination"; then
+      echo "::error::Refusing to remove an imported CAKE patch with unexpected content: $destination"
+      exit 1
+    fi
+    rm -f "$destination"
+    echo "Removed verified imported CAKE patch for comparison: $destination"
+  else
+    echo "730-03 is already absent from the selected OpenWrt source: $destination"
+  fi
+}
+
 # PR #27039 CAKE order: RCU fix, tin fix, autorate/SCTP fixes.
 copy_patch "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch" "target/linux/generic/backport-6.18"
 copy_patch "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch" "target/linux/generic/backport-6.18"
@@ -54,7 +73,10 @@ copy_patch "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-gen
 if [ "$STAGE" = "cake-707" ]; then
   copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
 else
-  echo "Omitting 730-03 for the review-driven comparison profile"
+  # PR #27039 is merged into the temporary OpenWrt tree before this script,
+  # so skipping the local copy is not enough: remove its imported 730-03 too.
+  # Delete only when the imported file is byte-identical to our reviewed copy.
+  remove_imported_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
 fi
 copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
 
