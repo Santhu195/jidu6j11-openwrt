@@ -99,17 +99,14 @@ OpenWrt only, not posted upstream.
  static s32 cake_enqueue(struct sk_buff *skb, struct Qdisc *sch,
  			struct sk_buff **to_free)
  {
-@@ -2162,6 +2199,7 @@ static s32 cake_enqueue(struct sk_buff *
+@@ -2162,10 +2199,13 @@ static s32 cake_enqueue(struct sk_buff *
  	int len = qdisc_pkt_len(skb), ret;
  	struct sk_buff *ack = NULL;
  	ktime_t now = ktime_get();
 +	u32 enq_qlen = sch->q.qlen;
- 	bool same_flow = false, whole = false;
+ 	bool same_flow = false;
  	struct cake_tin_data *b;
  	struct cake_flow *flow;
-@@ -2169,6 +2207,8 @@ static s32 cake_enqueue(struct sk_buff *
- 	s64 grown_bytes = 0;
- 	u32 adjlen = 0;
  
 +	q->deq_throttled = false;
 +
