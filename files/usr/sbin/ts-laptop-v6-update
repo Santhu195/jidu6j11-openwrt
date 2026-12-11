@@ -1,11 +1,23 @@
 #!/bin/sh
 MAC="e8:97:44:ce:a5:b6"
-ADDRS="$(ip -6 neigh show dev br-lan | awk -v mac="$MAC" '
+ADDR_LIST="$(ip -6 neigh show dev br-lan | awk -v mac="$MAC" '
     tolower($0) ~ tolower(mac) && $1 ~ /^[23][0-9a-fA-F]*:/ && $NF !~ /^(FAILED|INCOMPLETE)$/ {
-        printf "%s%s", (n++ ? ", " : ""), $1
+        print $1
     }
 ')"
-[ -n "$ADDRS" ] || exit 0
+[ -n "$ADDR_LIST" ] || exit 0
+
+# Verify odhcpd NDP relay still has a br-lan route for each active IPv6 address
+for ip in $ADDR_LIST; do
+    if ! ip -6 route get "$ip" 2>/dev/null | grep -q "dev br-lan"; then
+        logger -t ts-laptop-v6 "Stale NDP relay for $ip (missing br-lan route). Restarting odhcpd."
+        /etc/init.d/odhcpd restart
+        break
+    fi
+done
+
+ADDRS="$(echo "$ADDR_LIST" | awk '{printf "%s%s", (n++ ? ", " : ""), $1}')"
+
 nft -f - <<NFT
 flush set inet fw4 ts_laptop_v6
 add element inet fw4 ts_laptop_v6 { $ADDRS }
