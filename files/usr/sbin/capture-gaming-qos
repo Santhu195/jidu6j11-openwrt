@@ -57,6 +57,16 @@ snapshot() {
         echo "===== QDISC STATS ====="
         tc -s qdisc show 2>&1
         echo
+        echo "===== CAKE GSO RUNTIME PROFILE ====="
+        if command -v uci >/dev/null 2>&1; then
+            echo "configured_profile=$(uci -q get cake_gso_profile.main.profile 2>/dev/null || echo unknown)"
+        fi
+        if [ -r /sys/module/sch_cake/parameters/keep_short_gso ]; then
+            echo "keep_short_gso=$(cat /sys/module/sch_cake/parameters/keep_short_gso)"
+        else
+            echo "keep_short_gso=unavailable"
+        fi
+        echo
         echo "===== WIFI DEVICE / STATION INFO ====="
         iw dev 2>&1
         iwinfo 2>&1
@@ -147,6 +157,8 @@ fi
 {
     echo "label=$LABEL"
     echo "target=$TARGET"
+    echo "cake_gso_profile=$(uci -q get cake_gso_profile.main.profile 2>/dev/null || echo unknown)"
+    echo "cake_keep_short_gso=$(cat /sys/module/sch_cake/parameters/keep_short_gso 2>/dev/null || echo unavailable)"
     echo "transmitted=$TX"
     echo "received=$RX"
     echo "packet_loss_percent=$LOSS"
