@@ -14,6 +14,19 @@ STAGE="${CAKE_MQ_STAGE:-cake-707}"
   exit 1
 }
 
+# The OpenWrt base branch may already contain this disputed patch. Remove
+# only this exact CAKE patch before kernel preparation; similarly numbered
+# unrelated patches (including the upstream wireless 731 patch) are retained.
+UPSTREAM_730_03="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
+if [ -e "$UPSTREAM_730_03" ]; then
+  rm -f -- "$UPSTREAM_730_03"
+  echo "Removed upstream CAKE 730-03; standard split-GSO behavior retained"
+fi
+if [ -e "$UPSTREAM_730_03" ]; then
+  echo "::error::Failed to remove disputed upstream CAKE 730-03 patch"
+  exit 1
+fi
+
 copy_patch() {
   source="$ROOT/experiments/cake-mq/$1"
   destination="$OPENWRT/$2/$1"
