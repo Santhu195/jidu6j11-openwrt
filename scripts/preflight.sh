@@ -174,8 +174,8 @@ if ("replace_known_upstream_709_patch\n" not in stage_script or
 if not (stage_script.index("replace_known_upstream_709_patch() {") <
         stage_script.index("\nreplace_known_upstream_709_patch\n")):
     sys.exit("CAKE 709 replacement function must be defined before its staging call")
-if 'temporary="$destination.local-port.${BASHPID:-$}"' not in stage_script:
-    sys.exit("CAKE 709 replacement must use a unique temporary file")
+if 'temporary="$(mktemp "${destination}.local-port.XXXXXX")"' not in stage_script:
+    sys.exit("CAKE 709 replacement must use a unique mktemp file")
 if not (stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') <
         stage_script.rindex("\nreplace_known_upstream_709_patch\n") <
         stage_script.index('copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate')):
