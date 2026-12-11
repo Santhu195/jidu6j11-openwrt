@@ -57,7 +57,7 @@ Two profiles are now available through manual workflow dispatch:
 - `cake-707`: unchanged comparison baseline, including the existing local 730-03 patch.
 - `cake-707-no-73003`: same patch set except it does not stage 730-03. This is the first candidate to measure against the baseline in light of Toke's explicit request to drop 730-03 from the per-packet-cost series.
 
-The second profile is not a replacement default. It is an A/B test of the contested optimization. The v17 backlog-overflow patches are not included in either profile until their review question is resolved and their interaction with the selected 730-03 decision is reconciled.
+The second profile is not a replacement default. It is an A/B test of the contested optimization. Because PR #27039 is merged into the temporary source tree first, the staging script also removes the imported 730-03 file for this profile, but only after byte-for-byte comparison with the reviewed local patch; an unexpected file causes a hard failure. The v17 backlog-overflow patches are not included in either profile until their review question is resolved and their interaction with the selected 730-03 decision is reconciled.
 
 ### 730-03 review concern
 
