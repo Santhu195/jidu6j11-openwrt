@@ -29,8 +29,15 @@ profile_value() {
 }
 
 ensure_parameter() {
-    if [ ! -e "$PARAM" ] && command -v modprobe >/dev/null 2>&1; then
-        modprobe sch_cake >/dev/null 2>&1 || true
+    if [ ! -e "$PARAM" ]; then
+        if ! command -v modprobe >/dev/null 2>&1; then
+            echo "modprobe is unavailable; cannot load sch_cake before applying the CAKE profile." >&2
+            return 1
+        fi
+        if ! modprobe sch_cake; then
+            echo "Failed to load sch_cake; refusing to continue without the runtime parameter." >&2
+            return 1
+        fi
     fi
 
     if [ ! -w "$PARAM" ]; then
