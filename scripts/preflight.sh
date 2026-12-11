@@ -17,8 +17,8 @@ echo "iwinfo PRs: ${IWINFO_PRS:-none}"
 [[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
 [[ " ${IWINFO_PRS:-} " == *" 51 "* ]] || fail "iwinfo PR #51 must remain tracked for the IPQ9574 device ID"
 case "${CAKE_MQ_STAGE:-cake-707}" in
-  cake-707|cake-707-no-73003) ;;
-  *) fail "Unsupported CAKE_MQ profile: ${CAKE_MQ_STAGE}" ;;
+  cake-707) ;;
+  *) fail "Only the integrated cake-707 image is supported; select GSO behavior at runtime" ;;
 esac
 
 step "Validate repository scripts and protected Wi-Fi files"
@@ -30,7 +30,7 @@ for script in files/etc/uci-defaults/*; do
   [[ -f "$script" ]] || continue
   sh -n "$script" || fail "Shell syntax error: $script"
 done
-for script in files/usr/sbin/*; do
+for script in files/usr/sbin/* files/etc/init.d/*; do
   [[ -f "$script" ]] || continue
   sh -n "$script" || fail "Shell syntax error: $script"
 done
@@ -143,19 +143,54 @@ expected_cake = {
     "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
     "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch",
     "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
+    "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch",
 }
 cake_dir = root / "experiments/cake-mq"
 present_cake = {p.name for p in cake_dir.glob("*.patch")}
 cake_stage = os.environ.get("CAKE_MQ_STAGE", "cake-707")
-if cake_stage not in {"cake-707", "cake-707-no-73003"}:
-    sys.exit("unsupported CAKE_MQ_STAGE: " + cake_stage)
+if cake_stage != "cake-707":
+    sys.exit("the firmware must use the single cake-707 image with runtime GSO mode switching")
 if present_cake != expected_cake:
     sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
-if ('if [ "$STAGE" = "cake-707" ]; then' not in stage_script or
-    'remove_imported_patch ' not in stage_script or
-    'Refusing to remove an imported CAKE patch with unexpected content' not in stage_script):
-    sys.exit("CAKE_MQ stage selection does not safely remove imported 730-03")
+if ('copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' not in stage_script or
+    'copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"' not in stage_script or
+    'remove_imported_patch' in stage_script):
+    sys.exit("CAKE runtime switch patch must be layered after the unchanged PR #27039 730-03 patch")
+
+runtime_patch = cake_dir / "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"
+runtime_text = runtime_patch.read_text()
+for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short",
+              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = true"):
+    if token not in runtime_text:
+        sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
+import subprocess
+patch_check = subprocess.run(["git", "apply", "--numstat", str(runtime_patch)],
+                             text=True, capture_output=True)
+if patch_check.returncode:
+    sys.exit("malformed CAKE runtime-switch patch: " + patch_check.stderr.strip())
+
+profile_config = root / "files/etc/config/cake_gso_profile"
+profile_helper = root / "files/usr/sbin/cake-gso-profile"
+profile_init = root / "files/etc/init.d/cake-gso-profile"
+if not all(path.is_file() for path in (profile_config, profile_helper, profile_init)):
+    sys.exit("CAKE runtime profile config, helper or init service is missing")
+if not os.access(profile_helper, os.X_OK) or not os.access(profile_init, os.X_OK):
+    sys.exit("CAKE runtime profile helper and init service must be executable")
+if "option profile 'balanced'" not in profile_config.read_text():
+    sys.exit("CAKE runtime profile must default to balanced")
+helper_text = profile_helper.read_text()
+for token in ("keep_short_gso", "balanced", "split-gso", "apply-config"):
+    if token not in helper_text:
+        sys.exit("CAKE runtime profile helper is missing: " + token)
+init_text = profile_init.read_text()
+if "START=95" not in init_text or "/usr/sbin/cake-gso-profile apply-config" not in init_text:
+    sys.exit("CAKE runtime profile init service must apply the saved mode before QoSmate")
+defaults_text = (root / "files/etc/uci-defaults/98-enable-router-services").read_text()
+if "cake-gso-profile" not in defaults_text:
+    sys.exit("CAKE runtime profile service is not enabled by first-boot defaults")
+if "/etc/config/cake_gso_profile" not in (root / "files/etc/sysupgrade.conf").read_text():
+    sys.exit("selected CAKE runtime profile is not preserved across sysupgrade")
 
 expected_gso = {
     "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
