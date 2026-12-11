@@ -170,6 +170,10 @@ if not re.search(
     runtime_text, re.S
 ):
     sys.exit("CAKE runtime-switch kernel_param_ops initializer is incomplete")
+param_decl = runtime_text.find("+static bool cake_gso_keep_short = true;")
+conntrack_include = runtime_text.find("#if IS_ENABLED(CONFIG_NF_CONNTRACK)")
+if param_decl < 0 or conntrack_include < 0 or param_decl > conntrack_include:
+    sys.exit("CAKE runtime parameter must be added at file scope with the top-level includes")
 import subprocess
 patch_check = subprocess.run(["git", "apply", "--numstat", str(runtime_patch)],
                              text=True, capture_output=True)
@@ -349,6 +353,26 @@ endstep
 step "Prepare and apply the complete Linux kernel patch series"
 # This extracts and patches the kernel source tree but does not compile it.
 make target/linux/prepare -j1 V=s
+python3 - <<'PY'
+from pathlib import Path
+import sys
+
+candidates = list(Path("build_dir").glob("target-*/linux-*/linux-*/net/sched/sch_cake.c"))
+if len(candidates) != 1:
+    sys.exit(f"expected one prepared sch_cake.c, found {len(candidates)}")
+source = candidates[0].read_text()
+positions = {
+    "runtime flag": source.find("static bool cake_gso_keep_short = true;"),
+    "runtime setter": source.find("static int cake_gso_keep_short_set("),
+    "cake_heapify_up": source.find("static void cake_heapify_up("),
+}
+if any(value < 0 for value in positions.values()):
+    sys.exit("prepared sch_cake.c is missing the runtime parameter or expected CAKE function")
+if not (positions["runtime flag"] < positions["cake_heapify_up"] and
+        positions["runtime setter"] < positions["cake_heapify_up"]):
+    sys.exit("CAKE runtime parameter callbacks are not at file scope before cake_heapify_up")
+print("CAKE runtime parameter declarations are at file scope in the prepared kernel source.")
+PY
 kernel_config_fragment="target/linux/qualcommbe/config-6.18"
 for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
   grep -Fxq "$symbol=y" "$kernel_config_fragment" || fail "Cortex-A73 workaround missing after target-kernel preparation: $symbol"
