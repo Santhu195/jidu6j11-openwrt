@@ -160,11 +160,11 @@ if any(token in dequeue_patch for token in (
 if "q->deq_throttled = false;" not in dequeue_patch:
     sys.exit("CAKE 709 dequeue-throttle state reset is missing")
 expected_enqueue_context = (
-    "\\tktime_t now = ktime_get();\\n"
-    "+\\tu32 enq_qlen = sch->q.qlen;\\n"
-    " \\tstruct cake_tin_data *b;\\n"
-    " \\tstruct cake_flow *flow;\\n"
-    " \\tbool same_flow = false;\\n"
+    "\tktime_t now = ktime_get();\n"
+    "+\tu32 enq_qlen = sch->q.qlen;\n"
+    " \tstruct cake_tin_data *b;\n"
+    " \tstruct cake_flow *flow;\n"
+    " \tbool same_flow = false;\n"
 )
 if expected_enqueue_context not in dequeue_patch:
     sys.exit("CAKE 709 enqueue hunk context is not rebased to the source declaration order")
