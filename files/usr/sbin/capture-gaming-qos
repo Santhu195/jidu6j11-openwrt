@@ -1,0 +1,163 @@
+#!/bin/sh
+# Capture router-side latency and datapath counters for a gaming/QoS test.
+# Usage: /bin/sh /usr/sbin/capture-gaming-qos <label> [ping-target]
+# Example: /bin/sh /usr/sbin/capture-gaming-qos baseline 1.1.1.1
+# Run while the desired load (download/upload/Moonlight) is active.
+# This script is read-only: it does not alter UCI, qdiscs or IRQ affinity.
+
+set -u
+
+LABEL="${1:-baseline}"
+TARGET="${2:-1.1.1.1}"
+COUNT="${COUNT:-300}"
+INTERVAL="${INTERVAL:-0.2}"
+
+case "$LABEL" in
+    *[!A-Za-z0-9_.-]*)
+        echo "Invalid label: use letters, numbers, dot, underscore or hyphen." >&2
+        exit 2
+        ;;
+esac
+
+case "$COUNT" in
+    ''|*[!0-9]*) echo "COUNT must be a positive integer." >&2; exit 2 ;;
+esac
+[ "$COUNT" -gt 0 ] || { echo "COUNT must be greater than zero." >&2; exit 2; }
+
+command -v ping >/dev/null 2>&1 || { echo "ping is required." >&2; exit 1; }
+command -v tc >/dev/null 2>&1 || { echo "tc is required." >&2; exit 1; }
+
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="/tmp/gaming-qos-${LABEL}-${STAMP}"
+mkdir -p "$OUT" || exit 1
+
+snapshot() {
+    name="$1"
+    {
+        echo "label=$LABEL"
+        echo "target=$TARGET"
+        echo "timestamp=$(date '+%Y-%m-%dT%H:%M:%S%z')"
+        echo
+        echo "===== UPTIME / MEMORY ====="
+        uptime 2>&1
+        free 2>&1
+        echo
+        echo "===== CPU COUNTERS ====="
+        cat /proc/stat 2>&1
+        echo
+        echo "===== SOFTIRQS ====="
+        cat /proc/softirqs 2>&1
+        echo
+        echo "===== INTERRUPTS ====="
+        cat /proc/interrupts 2>&1
+        echo
+        echo "===== SOFTNET STAT ====="
+        cat /proc/net/softnet_stat 2>&1
+        echo
+        echo "===== QDISC STATS ====="
+        tc -s qdisc show 2>&1
+        echo
+        echo "===== WIFI DEVICE / STATION INFO ====="
+        iw dev 2>&1
+        iwinfo 2>&1
+    } > "$OUT/$name.txt"
+}
+
+snapshot before
+
+echo "Pinging $TARGET: $COUNT packets at $INTERVAL second interval."
+ping -i "$INTERVAL" -c "$COUNT" "$TARGET" > "$OUT/ping.txt" 2>&1 &
+PING_PID=$!
+
+# Sample CPU and softirq counters once per second while ping is in flight.
+(
+    while kill -0 "$PING_PID" 2>/dev/null; do
+        echo "===== $(date '+%Y-%m-%dT%H:%M:%S%z') ====="
+        grep '^cpu' /proc/stat
+        awk '/NET_RX|NET_TX/ { print }' /proc/softirqs
+        sleep 1
+    done
+) > "$OUT/system-timeseries.txt" 2>&1 &
+SAMPLE_PID=$!
+
+wait "$PING_PID"
+PING_RC=$?
+wait "$SAMPLE_PID" 2>/dev/null || true
+
+snapshot after
+
+sed -n 's/.*time[=<]\([0-9.][0-9.]*\) ms.*/\1/p' "$OUT/ping.txt" > "$OUT/rtt-ms.txt"
+sort -n "$OUT/rtt-ms.txt" > "$OUT/rtt-ms-sorted.txt"
+
+N="$(wc -l < "$OUT/rtt-ms.txt" | tr -d ' ')"
+TX="$(awk '/packets transmitted/ { print $1; exit }' "$OUT/ping.txt")"
+RX="$(awk '/packets transmitted/ { for (i = 1; i <= NF; i++) if ($i == "received,") { print $(i - 1); exit } }' "$OUT/ping.txt")"
+TX="${TX:-0}"
+RX="${RX:-0}"
+
+if [ "$TX" -gt 0 ] 2>/dev/null; then
+    LOSS="$(awk -v tx="$TX" -v rx="$RX" 'BEGIN { printf "%.2f", 100 * (tx - rx) / tx }')"
+else
+    LOSS="n/a"
+fi
+
+if [ "$N" -gt 0 ] 2>/dev/null; then
+    P50_INDEX=$(( (N * 50 + 99) / 100 ))
+    P95_INDEX=$(( (N * 95 + 99) / 100 ))
+    P99_INDEX=$(( (N * 99 + 99) / 100 ))
+    [ "$P50_INDEX" -gt 0 ] || P50_INDEX=1
+    [ "$P95_INDEX" -gt 0 ] || P95_INDEX=1
+    [ "$P99_INDEX" -gt 0 ] || P99_INDEX=1
+
+    awk -v p50="$P50_INDEX" -v p95="$P95_INDEX" -v p99="$P99_INDEX" '
+        NR == p50 { v50 = $1 }
+        NR == p95 { v95 = $1 }
+        NR == p99 { v99 = $1 }
+        END {
+            printf "rtt_p50_ms=%s\nrtt_p95_ms=%s\nrtt_p99_ms=%s\n",
+                (v50 == "" ? "n/a" : v50),
+                (v95 == "" ? "n/a" : v95),
+                (v99 == "" ? "n/a" : v99)
+        }
+    ' "$OUT/rtt-ms-sorted.txt" > "$OUT/summary.txt"
+
+    JITTER="$(awk '
+        NR == 1 { previous = $1; next }
+        {
+            delta = $1 - previous
+            if (delta < 0) delta = -delta
+            total += delta
+            samples++
+            previous = $1
+        }
+        END {
+            if (samples > 0) printf "%.3f", total / samples
+            else print "n/a"
+        }
+    ' "$OUT/rtt-ms.txt")"
+else
+    {
+        echo "rtt_p50_ms=n/a"
+        echo "rtt_p95_ms=n/a"
+        echo "rtt_p99_ms=n/a"
+    } > "$OUT/summary.txt"
+    JITTER="n/a"
+fi
+
+{
+    echo "label=$LABEL"
+    echo "target=$TARGET"
+    echo "transmitted=$TX"
+    echo "received=$RX"
+    echo "packet_loss_percent=$LOSS"
+    echo "jitter_mean_abs_delta_ms=$JITTER"
+    echo "rtt_samples=$N"
+    cat "$OUT/summary.txt"
+    echo "ping_exit_code=$PING_RC"
+    echo "capture_dir=$OUT"
+} > "$OUT/result.txt"
+
+cat "$OUT/result.txt"
+echo
+echo "Raw ping, qdisc, CPU, softirq, IRQ and softnet captures are in $OUT."
+exit 0
