@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OPENWRT="$ROOT/openwrt"
 MAKEFILE="$OPENWRT/package/kernel/mac80211/Makefile"
 PATCH_DIR="$OPENWRT/package/kernel/mac80211/patches/ath11k"
-ARCHIVE="$OPENWRT/dl/backports-7.2.tar.zst"
+ARCHIVE="$OPENWRT/dl/backports-${version:-7.2}.tar.zst"
 SOURCE_PATCH="$ROOT/experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch"
 DEST_PATCH="$PATCH_DIR/957-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce.patch"
 
@@ -15,8 +15,8 @@ source_hash="$(sed -n 's/^PKG_HASH:=//p' "$MAKEFILE" | head -n1)"
 
 # PKG_RELEASE is a packaging revision, not the identity of the downloaded
 # backports source. It may change for unrelated dependency/packaging fixes.
-# Pin the actual source version and archive hash; make download validates the
-# archive against PKG_HASH before the exact-source PR #24658 inspection below.
+# Pin the actual source version and archive hash. Check the cached archive
+# itself too, so a stale or corrupt download cannot pass the source guard.
 expected_source_hash="6ec76a4cb0988b5382b2fc5053610a56ada90b8ef6a5a4f2807cd433badb9454"
 if [ "$version" != "7.2" ] || [ "$source_hash" != "$expected_source_hash" ]; then
   echo "::error::mac80211 backports source changed (version=$version release=$release hash=${source_hash:-missing}); re-audit PR #24658"
@@ -24,6 +24,11 @@ if [ "$version" != "7.2" ] || [ "$source_hash" != "$expected_source_hash" ]; the
 fi
 if [ ! -s "$ARCHIVE" ]; then
   echo "::error::Pinned source archive missing: $ARCHIVE"
+  exit 1
+fi
+archive_hash="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+if [ "$archive_hash" != "$source_hash" ]; then
+  echo "::error::Cached mac80211 archive hash mismatch (expected=$source_hash actual=$archive_hash)"
   exit 1
 fi
 for patch in \
