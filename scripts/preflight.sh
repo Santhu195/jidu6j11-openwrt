@@ -166,7 +166,7 @@ for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short"
     if token not in runtime_text:
         sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
 if not re.search(
-    r"static const struct kernel_param_ops\s+cake_gso_keep_short_ops\s*=\s*\{.*?\.get\s*=\s*cake_gso_keep_short_get\s*,\s*\};",
+    r"static const struct kernel_param_ops\s+cake_gso_keep_short_ops\s*=\s*\{.*?\+\s*\.get\s*=\s*cake_gso_keep_short_get\s*,.*?\+\s*\};",
     runtime_text, re.S
 ):
     sys.exit("CAKE runtime-switch kernel_param_ops initializer is incomplete")
