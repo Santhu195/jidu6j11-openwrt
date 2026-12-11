@@ -150,6 +150,15 @@ if cake_stage != "cake-707":
     sys.exit("the firmware must use the single cake-707 image")
 if present_cake != expected_cake:
     sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
+dequeue_patch = (cake_dir / "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch").read_text()
+if any(token in dequeue_patch for token in (
+    "bool same_flow = false, whole = false;",
+    "s64 grown_bytes = 0;",
+    "u32 adjlen = 0;",
+)):
+    sys.exit("CAKE 709 still depends on enqueue variables supplied by removed 730-03")
+if "q->deq_throttled = false;" not in dequeue_patch:
+    sys.exit("CAKE 709 dequeue-throttle state reset is missing")
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
 if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"' not in stage_script or
     'copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' in stage_script or
