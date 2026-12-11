@@ -1,0 +1,58 @@
+From: JIDU6611 local integration
+Subject: [PATCH] net/sched: sch_cake: add runtime control for short GSO aggregates
+
+Expose the 730-03 short-GSO aggregate optimization as a writable kernel
+parameter. The default remains enabled, preserving the existing cake-707
+behavior. Disabling the parameter makes new GSO aggregates split at enqueue
+and causes already-queued whole aggregates to split when they reach dequeue.
+The parameter is global to all CAKE instances, including cake_mq children.
+
+The setter/getter use READ_ONCE/WRITE_ONCE so a live switch is observed
+without changing qdisc instances or taking their locks.
+
+---
+--- a/net/sched/sch_cake.c
++++ b/net/sched/sch_cake.c
+@@ -1612,3 +1612,37 @@
+ #define CAKE_GSO_WHOLE_SHIFT	3
+ 
++/* Runtime switch shared by all CAKE instances, including cake_mq children. */
++static bool cake_gso_keep_short = true;
++
++static int cake_gso_keep_short_set(const char *val,
++                                   const struct kernel_param *kp)
++{
++	bool enabled;
++	int err;
++
++	(void)kp;
++	err = kstrtobool(val, &enabled);
++	if (err)
++		return err;
++	WRITE_ONCE(cake_gso_keep_short, enabled);
++	return 0;
++}
++
++static int cake_gso_keep_short_get(char *buffer,
++                                   const struct kernel_param *kp)
++{
++	(void)kp;
++	return sysfs_emit(buffer, "%c\n",
++			  READ_ONCE(cake_gso_keep_short) ? 'Y' : 'N');
++}
++
++static const struct kernel_param_ops cake_gso_keep_short_ops = {
++	.set = cake_gso_keep_short_set,
++	.get = cake_gso_keep_short_get,
+NaN
++
++module_param_cb(keep_short_gso, &cake_gso_keep_short_ops, NULL, 0644);
++MODULE_PARM_DESC(keep_short_gso,
++		 "Keep eligible short GSO aggregates whole in CAKE");
++
+ static u64 cake_wire_ns(const struct cake_sched_data *q,
+@@ -1628,3 +1662,3 @@ static bool cake_gso_keep_whole(const struct cake_sched_data *q,
+ {
+-	if (!q->rate_ns)
++	if (!READ_ONCE(cake_gso_keep_short) || !q->rate_ns)
+ 		return false;
