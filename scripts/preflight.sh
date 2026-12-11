@@ -170,7 +170,7 @@ if not re.search(
     runtime_text, re.S
 ):
     sys.exit("CAKE runtime-switch kernel_param_ops initializer is incomplete")
-param_decl = runtime_text.find("+static bool cake_gso_keep_short = true;")
+param_decl = runtime_text.find("+static bool cake_gso_keep_short = false;")
 conntrack_include = runtime_text.find("#if IS_ENABLED(CONFIG_NF_CONNTRACK)")
 if param_decl < 0 or conntrack_include < 0 or param_decl > conntrack_include:
     sys.exit("CAKE runtime parameter must be added at file scope with the top-level includes")
@@ -366,7 +366,7 @@ if len(candidates) != 1:
     sys.exit(f"expected one prepared sch_cake.c, found {len(candidates)}")
 source = candidates[0].read_text()
 positions = {
-    "runtime flag": source.find("static bool cake_gso_keep_short = true;"),
+    "runtime flag": source.find("static bool cake_gso_keep_short = false;"),
     "runtime setter": source.find("static int cake_gso_keep_short_set("),
     "cake_heapify_up": source.find("static void cake_heapify_up("),
 }
