@@ -213,6 +213,9 @@ for token in ("phy*-ap*", "set_rx_rps", "set_device_xps", "ifb-wan", 'set_rx_rps
               'set_rx_rps "$INTERFACE" 0', "0) mask=1", "1) mask=2", "2) mask=4", "3) mask=8"):
     if token not in hotplug:
         sys.exit("network hotplug missing RPS/XPS behavior: " + token)
+if ('PENDING="/var/run/wifi-rps-${INTERFACE}.pending"' not in hotplug or
+    "sleep 3" not in hotplug):
+    sys.exit("wireless AP RPS delayed reapply is missing")
 router_defaults = (root / "files/etc/uci-defaults/97-preserve-router-settings").read_text()
 if "network.globals.packet_steering='0'" not in router_defaults:
     sys.exit("packet steering must remain disabled")
