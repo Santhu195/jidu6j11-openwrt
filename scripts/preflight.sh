@@ -162,6 +162,7 @@ runtime_patch = cake_dir / "731-net-sched-sch_cake-add-runtime-short-GSO-switch.
 runtime_text = runtime_patch.read_text()
 for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short",
               "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = false",
+              "kstrtobool(val, &enabled)", "sysfs_emit(buffer", "0644);",
               "#include <linux/sysfs.h>"):
     if token not in runtime_text:
         sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
@@ -199,9 +200,15 @@ if helper_text.index("modprobe sch_cake") > helper_text.index('printf \'%s\\n\' 
     sys.exit("CAKE runtime profile helper must load sch_cake before writing its parameter")
 if helper_text.count("|| printf 'split-gso'") != 2:
     sys.exit("CAKE runtime profile helper must use split-gso as both missing-UCI fallbacks")
+for token in ("balanced:Y|balanced:1|split-gso:N|split-gso:0", "verify_profile_readback"):
+    if token not in helper_text:
+        sys.exit("CAKE runtime profile helper must accept both bool sysfs readback forms: " + token)
+if "actual=\"$(cat \"$PARAM\")\"" not in helper_text:
+    sys.exit("CAKE runtime profile helper must verify the value read back from sysfs")
 init_text = profile_init.read_text()
-if "START=95" not in init_text or "/usr/sbin/cake-gso-profile apply-config" not in init_text:
-    sys.exit("CAKE runtime profile init service must apply the saved mode before QoSmate")
+if ("START=95" not in init_text or "modprobe sch_cake" not in init_text or
+    init_text.index("modprobe sch_cake") > init_text.index("/usr/sbin/cake-gso-profile apply-config")):
+    sys.exit("CAKE runtime profile START=95 service must load sch_cake before applying the saved mode")
 defaults_text = (root / "files/etc/uci-defaults/98-enable-router-services").read_text()
 if "cake-gso-profile" not in defaults_text:
     sys.exit("CAKE runtime profile service is not enabled by first-boot defaults")
