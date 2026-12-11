@@ -72,3 +72,15 @@ This is correctness/hardening, not a gaming-latency optimization. In the current
 5. On the JIDU6611, compare the unchanged baseline with the candidate under idle, saturated download, saturated upload and Moonlight/Quest 3 streaming. Record loaded RTT p50/p95/p99, jitter, loss, qdisc backlog/drops, CPU/softirq and streaming frame latency. Keep the candidate only if it does not worsen tail latency or introduce drops/stalls.
 
 Until those gates pass, the production CAKE profile remains unchanged.
+
+## 2026-12-11 follow-up: 730-03 review resolution
+
+The per-packet-cost series that introduced the short-GSO whole-aggregate change received an explicit maintainer objection on 2026-12-07. Toke Høiland-Jørgensen asked that the patch be dropped from the series, describing the implementation as too complex for a marginal performance optimization:
+
+https://lists.openwall.net/netdev/2026/12/07/725
+
+The patch's published IPQ8074 measurements compare cycles per received packet and p99.9 delay from one run per test image. They do not show a repeatable benefit to Moonlight/Quest 3 frame pacing, and they do not resolve the complexity concern. Accordingly, the next integration must not assume 730-03 is accepted upstream.
+
+For this JIDU6611 branch, the current `cake-707` profile is retained as the comparison baseline; it is not silently changed here. Before a revised CAKE candidate is built, explicitly compare the current profile with a profile that omits 730-03, then decide whether a simpler implementation can preserve benefit without the disputed dequeue-time aggregate replacement.
+
+The backlog-overflow v17 series must be reconciled against whichever 730-03 decision is made. Do not force its 4/4 CAKE admission/flow-resolution changes over the current patch. No v17 backlog-overflow patch is staged by this follow-up.
