@@ -18,7 +18,7 @@ on:
         type: boolean
         default: false
       cake_mq_stage:
-        description: "Single integrated CAKE_MQ profile for the JIDU6611 gaming image"
+        description: "CAKE_MQ baseline or 730-03-free comparison profile for the JIDU6611 gaming image"
         type: choice
         default: cake-707
         options:
