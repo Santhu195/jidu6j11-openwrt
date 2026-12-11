@@ -82,8 +82,10 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ inputs.force }}
-          PREFLIGHT_ONLY: ${{ github.event_name == 'push' || inputs.preflight_only }}
+          # Pushes run preflight-only by default. A deliberate [full-build]
+          # commit marker opts one push into a complete firmware build.
+          FORCE: ${{ inputs.force || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-build]')) }}
+          PREFLIGHT_ONLY: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[full-build]')) || (github.event_name == 'workflow_dispatch' && inputs.preflight_only) }}
         run: |
           up=$(git ls-remote "$OPENWRT_REPO" "refs/heads/$OPENWRT_BRANCH" | cut -f1)
           pr=""
