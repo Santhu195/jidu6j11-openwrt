@@ -39,6 +39,7 @@ env:
   EXPECTED_DEVICES: "6" # prepare.sh fails if .config does not enable exactly this many profiles
   KEEP_RELEASES: "7"
   CAKE_MQ_STAGE: cake-707
+  BUILD_JOBS: "0" # 0=auto; positive value caps workers subject to CPU/RAM limits
 
 jobs:
   preflight:
@@ -160,9 +161,52 @@ jobs:
       working-directory: openwrt
       run: make download -j8
 
+    - name: Calculate resource-aware build parallelism
+      id: build-jobs
+      shell: bash
+      run: |
+        requested="${BUILD_JOBS:-0}"
+        if [[ ! "$requested" =~ ^[0-9]+$ ]]; then
+          echo "::error::BUILD_JOBS must be 0 (automatic) or a positive integer"
+          exit 1
+        fi
+
+        cpu_jobs="$(nproc)"
+        available_kb="$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)"
+        if [[ ! "$available_kb" =~ ^[0-9]+$ ]] || (( available_kb <= 0 )); then
+          echo "::error::Unable to determine available system memory"
+          exit 1
+        fi
+
+        # Budget at least 3 GiB of currently available RAM per compile worker.
+        memory_jobs=$((available_kb / (3 * 1024 * 1024)))
+        (( memory_jobs < 1 )) && memory_jobs=1
+
+        if (( requested == 0 )); then
+          jobs="$cpu_jobs"
+        else
+          jobs="$requested"
+        fi
+        (( jobs > cpu_jobs )) && jobs="$cpu_jobs"
+        (( jobs > memory_jobs )) && jobs="$memory_jobs"
+        (( jobs < 1 )) && jobs=1
+
+        echo "CPU workers available: $cpu_jobs"
+        echo "Available memory: $((available_kb / 1024)) MiB"
+        echo "Memory-limited workers (3 GiB each): $memory_jobs"
+        echo "Selected OpenWrt make jobs: $jobs"
+        echo "OPENWRT_BUILD_JOBS=$jobs" >> "$GITHUB_ENV"
+        echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
     - name: Build
       working-directory: openwrt
-      run: make -j"$(($(nproc) + 1))" || make -j1 V=s
+      shell: bash
+      run: |
+        echo "Starting OpenWrt build with -j${OPENWRT_BUILD_JOBS}"
+        if ! make -j"${OPENWRT_BUILD_JOBS}"; then
+          echo "::warning::Parallel build failed; retrying with one worker and verbose output"
+          make -j1 V=s
+        fi
 
     - name: Verify generated Linux kernel configuration
       run: bash scripts/verify-kernel-config.sh
@@ -192,6 +236,7 @@ jobs:
         echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         echo "  OS      : $(lsb_release -ds)"
         echo "  CPU     : $(nproc) cores"
+        echo "  Build jobs: ${OPENWRT_BUILD_JOBS:-not calculated} (3 GiB RAM budget per worker)"
         echo "  RAM     : $(free -h | awk '/^Mem/{print $2}') total / $(free -h | awk '/^Mem/{print $7}') available"
         echo "  Disk    : $(df -h . | awk 'NR==2{print $4}') free of $(df -h . | awk 'NR==2{print $2}')"
 
