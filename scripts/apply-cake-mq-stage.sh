@@ -9,10 +9,13 @@ STAGE="${CAKE_MQ_STAGE:-cake-707}"
   echo "::error::OpenWrt source tree has not been prepared"
   exit 1
 }
-[ "$STAGE" = "cake-707" ] || {
-  echo "::error::This integration image is locked to the single cake-707 profile"
-  exit 1
-}
+case "$STAGE" in
+  cake-707|cake-707-no-73003) ;;
+  *)
+    echo "::error::Unsupported CAKE_MQ stage: $STAGE"
+    exit 1
+    ;;
+esac
 
 copy_patch() {
   source="$ROOT/experiments/cake-mq/$1"
@@ -48,7 +51,11 @@ copy_patch "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the
 copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch" "target/linux/generic/hack-6.18"
 copy_patch "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch" "target/linux/generic/pending-6.18"
 copy_patch "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch" "target/linux/generic/pending-6.18"
-copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
+if [ "$STAGE" = "cake-707" ]; then
+  copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch" "target/linux/generic/pending-6.18"
+else
+  echo "Omitting 730-03 for the review-driven comparison profile"
+fi
 copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
 
-echo "CAKE_MQ single-image profile selected: $STAGE"
+echo "CAKE_MQ profile selected: $STAGE"
