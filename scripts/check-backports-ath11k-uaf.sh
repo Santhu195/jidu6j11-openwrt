@@ -11,12 +11,24 @@ DEST_PATCH="$PATCH_DIR/957-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce
 
 version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$MAKEFILE" | head -n1)"
 release="$(sed -n 's/^PKG_RELEASE:=//p' "$MAKEFILE" | head -n1)"
-if [ "$version" != "7.2" ] || [ "$release" != "20" ]; then
-  echo "::error::mac80211 source pin changed (version=$version release=$release); re-audit PR #24658"
+source_hash="$(sed -n 's/^PKG_HASH:=//p' "$MAKEFILE" | head -n1)"
+
+# PKG_RELEASE is a packaging revision, not the identity of the downloaded
+# backports source. It may change for unrelated dependency/packaging fixes.
+# Pin the actual source version and archive hash. Check the cached archive
+# itself too, so a stale or corrupt download cannot pass the source guard.
+expected_source_hash="6ec76a4cb0988b5382b2fc5053610a56ada90b8ef6a5a4f2807cd433badb9454"
+if [ "$version" != "7.2" ] || [ "$source_hash" != "$expected_source_hash" ]; then
+  echo "::error::mac80211 backports source changed (version=$version release=$release hash=${source_hash:-missing}); re-audit PR #24658"
   exit 1
 fi
 if [ ! -s "$ARCHIVE" ]; then
   echo "::error::Pinned source archive missing: $ARCHIVE"
+  exit 1
+fi
+archive_hash="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+if [ "$archive_hash" != "$source_hash" ]; then
+  echo "::error::Cached mac80211 archive hash mismatch (expected=$source_hash actual=$archive_hash)"
   exit 1
 fi
 for patch in \
