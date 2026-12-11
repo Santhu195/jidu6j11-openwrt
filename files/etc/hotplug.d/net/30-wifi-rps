@@ -33,7 +33,20 @@ set_rx_rps() {
 
 case "$INTERFACE" in
     phy*-ap*)
+        # Apply immediately, then retry once after the RX queues are ready.
+        # This follows the delayed-reapply intent of netifd PR #26655 while
+        # preserving this router's explicit RPS policy and disabled generic
+        # packet_steering service.
         set_rx_rps "$INTERFACE" f
+        PENDING="/var/run/wifi-rps-${INTERFACE}.pending"
+        if mkdir "$PENDING" 2>/dev/null; then
+            (
+                sleep 3
+                rmdir "$PENDING" 2>/dev/null
+                [ -d "/sys/class/net/$INTERFACE/queues" ] || exit 0
+                set_rx_rps "$INTERFACE" f
+            ) </dev/null >/dev/null 2>&1 &
+        fi
         ;;
     wan|lan1|lan2|lan3|lan4)
         set_rx_rps "$INTERFACE" 0
