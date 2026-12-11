@@ -154,7 +154,10 @@ stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
 if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"' not in stage_script or
     'copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' in stage_script or
     'copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"' in stage_script):
-    sys.exit("CAKE patch staging must retain 730-04 and exclude 730-03/731")
+    sys.exit("CAKE patch staging must retain 730-04 and exclude local 730-03/731 runtime patches")
+if ('UPSTREAM_730_03="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' not in stage_script or
+    'rm -f -- "$UPSTREAM_730_03"' not in stage_script):
+    sys.exit("CAKE staging must remove only the exact disputed upstream 730-03 patch")
 if stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') > stage_script.index('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection'):
     sys.exit("730-04 must be staged after its NAT-hash prerequisite 708")
 
@@ -271,6 +274,8 @@ endstep
 
 step "Prepare exact OpenWrt source, apply local patches and resolve feeds"
 bash scripts/prepare.sh
+disputed_cake_patch="openwrt/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
+[[ ! -e "$disputed_cake_patch" ]] || fail "disputed upstream CAKE 730-03 patch remains in the prepared source tree"
 scripts/verify-protected-wifi.sh
 endstep
 
