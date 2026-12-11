@@ -171,6 +171,11 @@ if ("replace_known_upstream_709_patch\n" not in stage_script or
     'expected_upstream_blob="3a4d4c08054ea771f0d3f44fc4eb9804597720ae"' not in stage_script or
     'copy_patch "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"' in stage_script):
     sys.exit("CAKE staging must replace only the exact known upstream 709 patch with the local split-GSO-compatible port")
+if not (stage_script.index("replace_known_upstream_709_patch() {") <
+        stage_script.index("\nreplace_known_upstream_709_patch\n")):
+    sys.exit("CAKE 709 replacement function must be defined before its staging call")
+if 'temporary="$destination.local-port.${BASHPID:-$}"' not in stage_script:
+    sys.exit("CAKE 709 replacement must use a unique temporary file")
 if not (stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') <
         stage_script.rindex("\nreplace_known_upstream_709_patch\n") <
         stage_script.index('copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate')):
