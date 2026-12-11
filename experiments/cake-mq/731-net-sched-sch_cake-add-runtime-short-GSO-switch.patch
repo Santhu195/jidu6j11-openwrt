@@ -44,7 +44,7 @@ without changing qdisc instances or taking their locks.
 +static const struct kernel_param_ops cake_gso_keep_short_ops = {
 +	.set = cake_gso_keep_short_set,
 +	.get = cake_gso_keep_short_get,
-NaN
++
 +
 +module_param_cb(keep_short_gso, &cake_gso_keep_short_ops, NULL, 0644);
 +MODULE_PARM_DESC(keep_short_gso,
