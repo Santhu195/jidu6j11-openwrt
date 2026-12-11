@@ -161,9 +161,15 @@ if ('copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch
 runtime_patch = cake_dir / "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"
 runtime_text = runtime_patch.read_text()
 for token in ("module_param_cb(keep_short_gso", "WRITE_ONCE(cake_gso_keep_short",
-              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = true"):
+              "READ_ONCE(cake_gso_keep_short", "cake_gso_keep_short = true",
+              "#include <linux/sysfs.h>"):
     if token not in runtime_text:
         sys.exit("CAKE runtime-switch patch missing expected live-control logic: " + token)
+if not re.search(
+    r"static const struct kernel_param_ops\\s+cake_gso_keep_short_ops\\s*=\\s*\\{.*?\\.get\\s*=\\s*cake_gso_keep_short_get\\s*,\\s*\\};",
+    runtime_text, re.S
+):
+    sys.exit("CAKE runtime-switch kernel_param_ops initializer is incomplete")
 import subprocess
 patch_check = subprocess.run(["git", "apply", "--numstat", str(runtime_patch)],
                              text=True, capture_output=True)
@@ -180,9 +186,11 @@ if not os.access(profile_helper, os.X_OK) or not os.access(profile_init, os.X_OK
 if "option profile 'balanced'" not in profile_config.read_text():
     sys.exit("CAKE runtime profile must default to balanced")
 helper_text = profile_helper.read_text()
-for token in ("keep_short_gso", "balanced", "split-gso", "apply-config"):
+for token in ("keep_short_gso", "balanced", "split-gso", "apply-config", "modprobe sch_cake"):
     if token not in helper_text:
         sys.exit("CAKE runtime profile helper is missing: " + token)
+if helper_text.index("modprobe sch_cake") > helper_text.index('printf \'%s\\n\' "$VALUE" > "$PARAM"'):
+    sys.exit("CAKE runtime profile helper must load sch_cake before writing its parameter")
 init_text = profile_init.read_text()
 if "START=95" not in init_text or "/usr/sbin/cake-gso-profile apply-config" not in init_text:
     sys.exit("CAKE runtime profile init service must apply the saved mode before QoSmate")
