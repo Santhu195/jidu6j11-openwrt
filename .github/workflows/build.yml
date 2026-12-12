@@ -214,6 +214,14 @@ jobs:
         echo "Building the target toolchain before compiling the selected package"
         make toolchain/install -j"${OPENWRT_BUILD_JOBS}" V=s
 
+    - name: Smoke-build and verify all JioRouter IPQ-WiFi packages
+      working-directory: openwrt
+      shell: bash
+      run: |
+        echo "Building all selected JioRouter ipq-wifi board-data packages"
+        make package/firmware/ipq-wifi/compile -j"${OPENWRT_BUILD_JOBS}" V=s
+        python3 ../scripts/verify-ipq-wifi-bdf.py --built
+
     - name: Smoke-build usteer before the full image
       working-directory: openwrt
       shell: bash
