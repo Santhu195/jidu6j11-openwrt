@@ -40,7 +40,52 @@ for n in $EXTRA_PRS; do
   echo "Merging additional OpenWrt PR #$n"
   git fetch origin "pull/$n/head"
   sha="$(git rev-parse FETCH_HEAD)"
-  git merge --no-edit FETCH_HEAD
+  if ! git merge --no-edit FETCH_HEAD; then
+    if [ "$n" != "27039" ]; then
+      echo "::error::Extra OpenWrt PR #$n has merge conflicts; no automatic resolution is defined"
+      exit 1
+    fi
+
+    # PR #27039 only refreshes hunk offsets in these unrelated target patches.
+    # Keep current OpenWrt main's versions, but only after proving the PR
+    # versions differ solely in numeric unified-diff hunk coordinates.
+    mapfile -t conflicts < <(git diff --name-only --diff-filter=U)
+    if [ "${#conflicts[@]}" -eq 0 ]; then
+      echo "::error::PR #27039 merge failed without identifiable conflict files"
+      exit 1
+    fi
+
+    for path in "${conflicts[@]}"; do
+      case "$path" in
+        target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|\\
+        target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|\\
+        target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
+          ;;
+        *)
+          echo "::error::Unexpected PR #27039 merge conflict: $path"
+          exit 1
+          ;;
+      esac
+
+      if ! diff -u \\
+        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \\+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
+        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \\+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
+        >/dev/null; then
+        echo "::error::PR #27039 changes more than hunk offsets in $path; refusing automatic resolution"
+        exit 1
+      fi
+
+      echo "Keeping current OpenWrt main version for offset-only PR #27039 conflict: $path"
+      git checkout --ours -- "$path"
+      git add -- "$path"
+    done
+
+    if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+      echo "::error::Unresolved merge conflicts remain after PR #27039 offset-only resolution"
+      exit 1
+    fi
+    git commit --no-edit
+  fi
   EXTRA_PR_SHAS="$EXTRA_PR_SHAS $n:$sha"
 done
 
