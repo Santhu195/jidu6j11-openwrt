@@ -7,18 +7,53 @@ Check all libpcap calls marked warn_unused_result. OpenWrt builds this
 package with -Werror, so ignored results fail with the current toolchain.
 Keep -Werror enabled and report capture setup/runtime errors explicitly.
 ---
- net/usteer/patches/100-monitor-check-pcap-results.patch | 61 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 61 insertions(+)
+ net/usteer/patches/100-monitor-check-pcap-results.patch | 96 +++++++++++++++++++++++++++++++
+ 1 file changed, 96 insertions(+)
 
 diff --git a/net/usteer/patches/100-monitor-check-pcap-results.patch b/net/usteer/patches/100-monitor-check-pcap-results.patch
 new file mode 100644
 --- /dev/null
 +++ b/net/usteer/patches/100-monitor-check-pcap-results.patch
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,96 @@
 +--- a/monitor.c
 ++++ b/monitor.c
-+@@ -177,1 +177,57 @@
++@@ -177,36 +177,57 @@
 +-int main(int argc, char **argv)
++-{
++-	static char errbuf[PCAP_ERRBUF_SIZE];
++-	struct bpf_program fp;
++-
++-	if (argc != 2) {
++-		fprintf(stderr, "Usage: %s <interface>\n", argv[0]);
++-		return 1;
++-	}
++-
++-	pcap = pcap_open_live(argv[1], APMGR_BUFLEN, 1, 1000, errbuf);
++-	if (!pcap) {
++-			fprintf(stderr, "Failed to open interface %s: %s\n", argv[1], errbuf);
++-			return 1;
++-	}
++-
++-	pcap_compile(pcap, &fp, "port "APMGR_PORT_STR, 1, PCAP_NETMASK_UNKNOWN);
++-	pcap_setfilter(pcap, &fp);
++-
++-	switch (pcap_datalink(pcap)) {
++-	case DLT_EN10MB:
++-		pkt_offset = 14;
++-		break;
++-	case DLT_RAW:
++-		pkt_offset = 0;
++-		break;
++-	default:
++-		fprintf(stderr, "Invalid link type\n");
++-		return -1;
++-	}
++-
++-	pcap_loop(pcap, 0, recv_packet, NULL);
++-	pcap_close(pcap);
++-
++-	return 0;
++-}
 ++int main(int argc, char **argv)
 ++{
 ++	static char errbuf[PCAP_ERRBUF_SIZE];
@@ -26,7 +61,7 @@ new file mode 100644
 ++	int ret;
 ++
 ++	if (argc != 2) {
-++		fprintf(stderr, "Usage: %s <interface>\n", argv[0]);
+++		fprintf(stderr, "Usage: %s <interface>\n", argv[1]);
 ++		return 1;
 ++	}
 ++
