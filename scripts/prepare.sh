@@ -68,8 +68,8 @@ for n in $EXTRA_PRS; do
       esac
 
       if ! diff -u \
-        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
-        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
+        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
+        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
         >/dev/null; then
         echo "::error::PR #27039 changes more than hunk offsets in $path; refusing automatic resolution"
         exit 1
