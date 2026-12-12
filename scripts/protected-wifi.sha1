@@ -7,3 +7,15 @@ eefa6353c4ca43bd8f11debc0d54944cda4509b1  patches/ath11k/955-wifi-ath11k-use-pri
 7a5efc9250cba2b29b772cd8211d861e007aa794  files/etc/uci-defaults/99-enable-wifi
 f377045498eb384da29b96e2712ecab23afbed5b  bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
 cffe31f969d40a5be870901e703fae0f44e0b205  patches/ath11k/971-wifi-ath11k-reduce-RAM-footprint-in-low-memory-modes.patch
+60bd3eb27ab138cc908af2645d4f78e028c706f8  bdf/board-jiorouter_ax6000-jidu6111.ipq9574
+9fb4d86a6390f12fd4d3de9d0c1edcebce4f50ed  bdf/board-jiorouter_ax6000-jidu6111.qcn9074
+9d861cd60d2e83781b977072148c0070c4a206ed  bdf/board-jiorouter_ax6000-jidu6411.ipq9574
+20f445a5e8887ae3d41d744985ba8382cbe58a07  bdf/board-jiorouter_ax6000-jidu6411.qcn9074
+96735ed2c155a174dd900e6008a26935bfc1a3c0  bdf/board-jiorouter_ax6000-jidu6611.ipq9574
+9f5a902efa89a8aa253b9e77f433f211b35cec07  bdf/board-jiorouter_ax6000-jidu6611.qcn9074
+baba9ca35198b22aeed7ff2b8799f5b1d4e5f66b  bdf/board-jiorouter_ax6000-jidu6711.ipq9574
+435ba72b312fe2dcebdd2958726069c927402425  bdf/board-jiorouter_ax6000-jidu6711.qcn9074
+bb502b221b09867624b42f70e69fffbab3c5cb39  bdf/board-jiorouter_ax6000-jidu6811.ipq9574
+e125112921bdffa413af7a6c1f3070fdb15df829  bdf/board-jiorouter_ax6000-jidu6811.qcn9074
+852825f21b7e7c0ecd5985e9c188569a33f5d997  bdf/board-jiorouter_ax6000-jidu6911.ipq9574
+e9cc628114e56154c368edb48a0c0e30a036839e  bdf/board-jiorouter_ax6000-jidu6911.qcn9074

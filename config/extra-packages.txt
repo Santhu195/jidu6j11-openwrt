@@ -9,6 +9,7 @@ blkid
 fdisk
 dosfstools
 usbutils
+kmod-fs-ksmbd
 
 # --- Filesystems and charset support for USB drives ---
 kmod-fs-ext4
@@ -44,6 +45,10 @@ kmod-ipt-ipopt
 # --- UPnP / NAT-PMP (installed, daemon remains disabled by default) ---
 miniupnpd-nftables
 luci-app-upnp
+
+# --- Mesh routing (batman-adv) ---
+kmod-batman-adv
+batctl-full
 
 # --- QoSmate / CAKE_MQ ---
 # Match the live router's installed QoSmate runtime and support packages.

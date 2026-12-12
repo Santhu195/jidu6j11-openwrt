@@ -134,44 +134,9 @@ copy_overlay_tree() {
 echo "::group::Copy custom BDFs (collision-safe)"
 copy_overlay_tree "$ROOT/bdf" package/firmware/ipq-wifi/src "bdf"
 
-# ipq-wifi selects files by the exact per-device stem board-<device-name>.*.
-# The custom containers include all six JIDU calibration variants. Stage
-# byte-identical copies under each SKU selector; never rewrite the RF data.
-read -r -a JIDU_SKUS <<< "$SKUS"
-if [ "${#JIDU_SKUS[@]}" -ne 6 ]; then
-  echo "::error::Expected exactly six JioRouter SKUs, got ${#JIDU_SKUS[@]}"
-  exit 1
-fi
-for suffix in ipq9574 qcn9074; do
-  source_file="$ROOT/bdf/board-jiorouter_ax6000-jidu6j11.$suffix"
-  if [ ! -s "$source_file" ]; then
-    echo "::error::Missing or empty custom JioRouter BDF source: $source_file"
-    exit 1
-  fi
-  for sku in "${JIDU_SKUS[@]}"; do
-    case "$sku" in
-      6111|6411|6611|6711|6811|6911) ;;
-      *)
-        echo "::error::Unexpected JioRouter SKU in BDF staging: $sku"
-        exit 1
-        ;;
-    esac
-    if ! grep -aFq "variant=JIDU${sku}m" "$source_file"; then
-      echo "::error::Custom $suffix BDF does not contain calibration variant JIDU${sku}"
-      exit 1
-    fi
-    target_file="package/firmware/ipq-wifi/src/board-jiorouter_ax6000-jidu${sku}.$suffix"
-    if [ -e "$target_file" ]; then
-      if ! cmp -s "$source_file" "$target_file"; then
-        echo "::error::Conflicting per-SKU BDF already exists: $target_file"
-        exit 1
-      fi
-    else
-      cp -p "$source_file" "$target_file"
-    fi
-    echo "Staged $target_file (contains JIDU${sku} calibration data)"
-  done
-done
+# bdf/ contains both original multi-variant source containers and the twelve
+# reviewed per-SKU board files. Copy them byte-for-byte; never synthesize a
+# per-SKU file by renaming the multi-variant source.
 echo "::endgroup::"
 
 echo "::group::Copy kernel/device overlays (collision-safe)"
