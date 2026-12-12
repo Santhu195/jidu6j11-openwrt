@@ -57,8 +57,8 @@ for n in $EXTRA_PRS; do
 
     for path in "${conflicts[@]}"; do
       case "$path" in
-        target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|\\
-        target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|\\
+        target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|\
+        target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|\
         target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
           ;;
         *)
@@ -67,9 +67,9 @@ for n in $EXTRA_PRS; do
           ;;
       esac
 
-      if ! diff -u \\
-        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \\+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
-        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \\+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
+      if ! diff -u \
+        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
+        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \\
         >/dev/null; then
         echo "::error::PR #27039 changes more than hunk offsets in $path; refusing automatic resolution"
         exit 1
