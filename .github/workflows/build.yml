@@ -218,8 +218,12 @@ jobs:
       working-directory: openwrt
       shell: bash
       run: |
-        echo "Building all selected JioRouter ipq-wifi board-data packages"
-        make package/firmware/ipq-wifi/compile -j"${OPENWRT_BUILD_JOBS}" V=s
+        echo "Building all six JioRouter ipq-wifi board-data packages explicitly"
+        package_config=()
+        for sku in ${SKUS}; do
+          package_config+=("CONFIG_PACKAGE_ipq-wifi-jiorouter_ax6000-jidu${sku}=y")
+        done
+        make package/firmware/ipq-wifi/compile -j"${OPENWRT_BUILD_JOBS}" V=s "${package_config[@]}"
         python3 ../scripts/verify-ipq-wifi-bdf.py --built
 
     - name: Smoke-build usteer before the full image
