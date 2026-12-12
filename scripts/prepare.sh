@@ -256,6 +256,25 @@ for p in "$ROOT"/patches/packages/*.patch; do
         exit 1
       fi
       ;;
+    0003-usteer-monitor-pcap-result-checks.patch)
+      usteer_makefile="feeds/packages/net/usteer/Makefile"
+      usteer_pcap_patch="feeds/packages/net/usteer/patches/100-monitor-check-pcap-results.patch"
+      if ! grep -Fxq 'PKG_SOURCE_DATE:=2026-05-19' "$usteer_makefile" ||
+         ! grep -Fxq 'PKG_SOURCE_VERSION:=7532e1252fb937fe34b6da05e86fd34babd91ef5' "$usteer_makefile"; then
+        echo "::error::Unexpected usteer source revision; review the libpcap return-value patch against the new source"
+        exit 1
+      fi
+      if [ -e "$usteer_pcap_patch" ]; then
+        if grep -Fq 'pcap_compile(pcap, &fp' "$usteer_pcap_patch" &&
+           grep -Fq 'ret = pcap_setfilter(pcap, &fp);' "$usteer_pcap_patch" &&
+           grep -Fq 'ret = pcap_loop(pcap, 0, recv_packet, NULL);' "$usteer_pcap_patch"; then
+          echo "usteer libpcap return-value patch already present; skip duplicate"
+          continue
+        fi
+        echo "::error::Conflicting usteer libpcap patch already exists"
+        exit 1
+      fi
+      ;;
   esac
   echo "Checking package backport $patch_name"
   git -C feeds/packages apply --check "$p"
