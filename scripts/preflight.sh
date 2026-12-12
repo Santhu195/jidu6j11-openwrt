@@ -413,6 +413,17 @@ make package/feeds/packages/adguardhome/download -j1 V=s
 make package/feeds/packages/tailscale/download -j1 V=s
 endstep
 
+step "Verify usteer GCC 15 libpcap return-value patch"
+usteer_makefile="package/feeds/packages/usteer/Makefile"
+usteer_pcap_patch="package/feeds/packages/usteer/patches/100-monitor-check-pcap-results.patch"
+grep -Fxq 'PKG_SOURCE_DATE:=2026-05-19' "$usteer_makefile" || fail "usteer source date changed; review the GCC 15 patch"
+grep -Fxq 'PKG_SOURCE_VERSION:=7532e1252fb937fe34b6da05e86fd34babd91ef5' "$usteer_makefile" || fail "usteer source revision changed; review the GCC 15 patch"
+grep -Fq 'pcap_compile(pcap, &fp' "$usteer_pcap_patch" || fail "usteer pcap_compile return-value check missing"
+grep -Fq 'ret = pcap_setfilter(pcap, &fp);' "$usteer_pcap_patch" || fail "usteer pcap_setfilter return-value check missing"
+grep -Fq 'ret = pcap_loop(pcap, 0, recv_packet, NULL);' "$usteer_pcap_patch" || fail "usteer pcap_loop return-value check missing"
+grep -Fq 'pcap_freecode(&fp);' "$usteer_pcap_patch" || fail "usteer compiled BPF program cleanup missing"
+endstep
+
 step "Verify iwinfo PR #51 source-device check"
 grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}$' "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
 grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" ||
