@@ -200,6 +200,13 @@ jobs:
         echo "OPENWRT_BUILD_JOBS=$jobs" >> "$GITHUB_ENV"
         echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
+    - name: Smoke-build usteer before the full image
+      working-directory: openwrt
+      shell: bash
+      run: |
+        echo "Compiling usteer first to catch GCC/libpcap API errors before the full package set"
+        make package/feeds/packages/usteer/compile -j"${OPENWRT_BUILD_JOBS}" V=s
+
     - name: Build
       working-directory: openwrt
       shell: bash
