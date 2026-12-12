@@ -1,0 +1,78 @@
+From 5a89b95f1f45d137c5a0a7f74e2c9db8148fdc00 Mon Sep 17 00:00:00 2001
+From: OpenWrt Build Integration <ci@localhost>
+Date: Sat, 12 Dec 2026 12:00:00 +0530
+Subject: [PATCH] usteer: handle libpcap errors under GCC 15
+
+Check all libpcap calls marked warn_unused_result. OpenWrt builds this
+package with -Werror, so ignored results fail with the current toolchain.
+Keep -Werror enabled and report capture setup/runtime errors explicitly.
+---
+ net/usteer/patches/100-monitor-check-pcap-results.patch | 61 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+
+diff --git a/net/usteer/patches/100-monitor-check-pcap-results.patch b/net/usteer/patches/100-monitor-check-pcap-results.patch
+new file mode 100644
+--- /dev/null
++++ b/net/usteer/patches/100-monitor-check-pcap-results.patch
+@@ -0,0 +1,61 @@
++--- a/monitor.c
+++++ b/monitor.c
++@@ -177,1 +177,57 @@
++-int main(int argc, char **argv)
+++int main(int argc, char **argv)
+++{
+++	static char errbuf[PCAP_ERRBUF_SIZE];
+++	struct bpf_program fp;
+++	int ret;
+++
+++	if (argc != 2) {
+++		fprintf(stderr, "Usage: %s <interface>\n", argv[0]);
+++		return 1;
+++	}
+++
+++	pcap = pcap_open_live(argv[1], APMGR_BUFLEN, 1, 1000, errbuf);
+++	if (!pcap) {
+++		fprintf(stderr, "Failed to open interface %s: %s\n", argv[1], errbuf);
+++		return 1;
+++	}
+++
+++	if (pcap_compile(pcap, &fp, "port "APMGR_PORT_STR, 1,
+++			 PCAP_NETMASK_UNKNOWN) < 0) {
+++		fprintf(stderr, "Failed to compile capture filter: %s\n",
+++			pcap_geterr(pcap));
+++		pcap_close(pcap);
+++		return 1;
+++	}
+++
+++	ret = pcap_setfilter(pcap, &fp);
+++	pcap_freecode(&fp);
+++	if (ret < 0) {
+++		fprintf(stderr, "Failed to install capture filter: %s\n",
+++			pcap_geterr(pcap));
+++		pcap_close(pcap);
+++		return 1;
+++	}
+++
+++	switch (pcap_datalink(pcap)) {
+++	case DLT_EN10MB:
+++		pkt_offset = 14;
+++		break;
+++	case DLT_RAW:
+++		pkt_offset = 0;
+++		break;
+++	default:
+++		fprintf(stderr, "Invalid link type\n");
+++		pcap_close(pcap);
+++		return 1;
+++	}
+++
+++	ret = pcap_loop(pcap, 0, recv_packet, NULL);
+++	if (ret == PCAP_ERROR) {
+++		fprintf(stderr, "Packet capture failed: %s\n", pcap_geterr(pcap));
+++		pcap_close(pcap);
+++		return 1;
+++	}
+++
+++	pcap_close(pcap);
+++	return 0;
+++}
