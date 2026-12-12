@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tarfile
+import subprocess
+import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +89,10 @@ bin_dir = OPENWRT / "bin"
 if not bin_dir.is_dir():
     fail("OpenWrt bin directory is missing; ipq-wifi package compilation did not run")
 
+apk_tool = OPENWRT / "staging_dir/host/bin/apk"
+if not apk_tool.is_file() or not os.access(apk_tool, os.X_OK):
+    fail(f"OpenWrt host apk tool is missing or not executable: {apk_tool}")
+
 for sku in SKUS:
     board = f"jiorouter_ax6000-jidu{sku}"
     package = f"ipq-wifi-{board}"
@@ -113,24 +118,35 @@ for sku in SKUS:
     if not apk_files:
         fail(f"no built .apk archive found for {package}")
     for archive in apk_files:
-        try:
-            with tarfile.open(archive, "r:*") as package_tar:
-                members = {PurePosixPath(m.name).as_posix().lstrip("./") for m in package_tar.getmembers() if m.isfile()}
-                for expected in expected_members:
-                    if expected not in members:
-                        fail(f"{archive.name} does not contain {expected}")
-                list_members = [m for m in package_tar.getmembers() if m.isfile() and m.name.startswith("lib/apk/packages/") and m.name.endswith(".list")]
-                if not list_members:
-                    fail(f"{archive.name} is missing its APK file-list metadata")
-                list_contents = []
-                for member in list_members:
-                    stream = package_tar.extractfile(member)
-                    if stream:
-                        list_contents.append(stream.read().decode("utf-8", errors="replace"))
-                for expected in expected_members:
-                    if not any(expected in listing for listing in list_contents):
-                        fail(f"{archive.name} file-list metadata omits {expected}")
-        except tarfile.TarError as exc:
-            fail(f"cannot inspect package archive {archive}: {exc}")
+        # OpenWrt 25.12+ emits APKv3/ADB containers, not tarballs. Use the
+        # exact host apk-tools binary that produced the package to inspect it.
+        with tempfile.TemporaryDirectory(prefix=f"verify-{package}-") as temp_dir:
+            result = subprocess.run(
+                [str(apk_tool), "--allow-untrusted", "extract", "--no-chown",
+                 "--destination", temp_dir, str(archive)],
+                text=True, capture_output=True
+            )
+            if result.returncode:
+                detail = (result.stderr or result.stdout).strip()
+                fail(f"OpenWrt apk extract could not inspect {archive.name}: {detail}")
+            extracted = Path(temp_dir)
+            for expected in expected_members:
+                extracted_file = extracted / expected
+                if not extracted_file.is_file() or extracted_file.stat().st_size == 0:
+                    fail(f"{archive.name} does not contain {expected}")
+                if extracted_file.read_bytes() != split_data[(sku, "ipq9574" if "/IPQ9574/" in expected else "qcn9074")]:
+                    fail(f"{archive.name} contains unexpected board data at {expected}")
+
+            list_file = extracted / "lib/apk/packages" / f"{package}.list"
+            if not list_file.is_file():
+                fail(f"{archive.name} is missing its generated APK file-list metadata")
+            listed = {
+                PurePosixPath(line.strip().lstrip("/")).as_posix()
+                for line in list_file.read_text(errors="replace").splitlines()
+                if line.strip()
+            }
+            for expected in expected_members:
+                if expected not in listed:
+                    fail(f"{archive.name} file-list metadata omits {expected}")
     print(f"PASS: {package} APK contains its exact per-SKU IPQ9574 and QCN9074 board-2.bin files and .list entries.")
 print("PASS: all six built JioRouter ipq-wifi APKs contain the correct per-SKU board files.")
