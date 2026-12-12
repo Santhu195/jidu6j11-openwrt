@@ -48,7 +48,7 @@ luci-app-upnp
 
 # --- Mesh routing (batman-adv) ---
 kmod-batman-adv
-batctl-full
+batctl-default
 
 # --- QoSmate / CAKE_MQ ---
 # Match the live router's installed QoSmate runtime and support packages.
