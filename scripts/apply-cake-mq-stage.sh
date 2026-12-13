@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OPENWRT="$ROOT/openwrt"
 STAGE="${CAKE_MQ_STAGE:-cake-707}"
 
@@ -14,108 +14,73 @@ STAGE="${CAKE_MQ_STAGE:-cake-707}"
   exit 1
 }
 
-# The OpenWrt base branch may already contain this disputed patch. Remove
-# only this exact CAKE patch before kernel preparation; similarly numbered
-# unrelated patches (including the upstream wireless 731 patch) are retained.
-UPSTREAM_730_03="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
-if [ -e "$UPSTREAM_730_03" ]; then
-  rm -f -- "$UPSTREAM_730_03"
-  echo "Removed upstream CAKE 730-03; standard split-GSO behavior retained"
-fi
-if [ -e "$UPSTREAM_730_03" ]; then
-  echo "::error::Failed to remove disputed upstream CAKE 730-03 patch"
+# PR #27039 owns the selected CAKE-MQ patch stack. Verify its inventory;
+# never copy local duplicates or replace patches supplied by the PR.
+required_patches=(
+  "target/linux/generic/backport-6.18/701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch"
+  "target/linux/generic/backport-6.18/701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch"
+  "target/linux/generic/hack-6.18/707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
+  "target/linux/generic/hack-6.18/708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch"
+  "target/linux/generic/hack-6.18/709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"
+  "target/linux/generic/hack-6.18/710-net-sched-sch_cake-configure-sync_time-via-debugfs.patch"
+  "target/linux/generic/pending-6.18/728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch"
+  "target/linux/generic/pending-6.18/728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch"
+  "target/linux/generic/pending-6.18/730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch"
+  "target/linux/generic/pending-6.18/730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch"
+  "target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"
+)
+
+for relative_path in "${required_patches[@]}"; do
+  if [ ! -s "$OPENWRT/$relative_path" ]; then
+    echo "::error::PR #27039 CAKE patch missing or empty: $relative_path"
+    exit 1
+  fi
+  echo "Verified PR-owned CAKE patch: $relative_path"
+done
+
+# The earlier whole-short-GSO-aggregate optimisation was dropped upstream.
+DROPPED_WHOLE_GSO="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
+if [ -e "$DROPPED_WHOLE_GSO" ]; then
+  echo "::error::Dropped whole-GSO-aggregate CAKE patch must not be staged"
   exit 1
 fi
 
-copy_patch() {
-  source="$ROOT/experiments/cake-mq/$1"
-  destination="$OPENWRT/$2/$1"
-  if [ ! -s "$source" ]; then
-    echo "::error::Missing staged CAKE_MQ patch: $source"
-    exit 1
-  fi
-  mkdir -p "$(dirname "$destination")"
-  if [ -e "$destination" ]; then
-    if cmp -s "$source" "$destination"; then
-      echo "Identical CAKE_MQ patch already present: $destination"
-      return 0
-    fi
-    echo "::error::Refusing to overwrite existing OpenWrt patch: $destination"
-    exit 1
-  fi
-  cp -p "$source" "$destination"
-  echo "Staged CAKE_MQ patch: $2/$1"
+# The current PR renumbers active-flow dissection skipping to 730-03.
+LEGACY_ACTIVE_FLOW="$OPENWRT/target/linux/generic/pending-6.18/730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"
+if [ -e "$LEGACY_ACTIVE_FLOW" ]; then
+  echo "::error::Legacy duplicate CAKE active-flow patch 730-04 is present"
+  exit 1
+fi
+
+# Require the reviewed v3 timer-slack safeguards.
+timer_patch="$OPENWRT/target/linux/generic/pending-6.18/730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch"
+grep -Fq "cake_wire_len" "$timer_patch" || {
+  echo "::error::PR #27039 730-01 is missing charged wire-length timing"
+  exit 1
+}
+grep -Fq "max_slack" "$timer_patch" || {
+  echo "::error::PR #27039 730-01 is missing bounded timer slack"
+  exit 1
+}
+grep -Fq "cparams.target >> 3" "$timer_patch" || {
+  echo "::error::PR #27039 730-01 is missing the one-eighth tin-target cap"
+  exit 1
 }
 
-
-replace_known_upstream_709_patch() {
-  local name="709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"
-  local source="$ROOT/experiments/cake-mq/$name"
-  local destination="$OPENWRT/target/linux/generic/hack-6.18/$name"
-  # Git blob SHA of the exact original 709 patch in OpenWrt PR #27039.
-  # Fail closed if that PR changes the patch: review and update this pin deliberately.
-  local expected_upstream_blob="3a4d4c08054ea771f0d3f44fc4eb9804597720ae"
-  local actual_blob
-  local temporary
-
-  if [ ! -s "$source" ]; then
-    echo "::error::Missing local split-GSO-compatible CAKE 709 patch: $source"
-    exit 1
-  fi
-
-  mkdir -p "$(dirname "$destination")"
-  if [ ! -e "$destination" ]; then
-    cp -p "$source" "$destination"
-    echo "Staged local split-GSO-compatible CAKE 709 patch"
-    return 0
-  fi
-
-  if cmp -s "$source" "$destination"; then
-    echo "Local split-GSO-compatible CAKE 709 patch already present"
-    return 0
-  fi
-
-  actual_blob="$(git hash-object -- "$destination")"
-  if [ "$actual_blob" != "$expected_upstream_blob" ]; then
-    echo "::error::Refusing to replace unknown upstream CAKE 709 patch (blob $actual_blob)"
-    exit 1
-  fi
-
-  temporary="$(mktemp "${destination}.local-port.XXXXXX")"
-  if ! cp -p "$source" "$temporary"; then
-    rm -f -- "$temporary"
-    echo "::error::Failed to stage local CAKE 709 replacement"
-    exit 1
-  fi
-  if ! mv -f -- "$temporary" "$destination"; then
-    rm -f -- "$temporary"
-    echo "::error::Failed to install local CAKE 709 replacement"
-    exit 1
-  fi
-
-  echo "Replaced exact OpenWrt PR #27039 CAKE 709 with split-GSO-compatible local port"
+# Protect the reviewed 707 fixes for non-zero initial weights and bounded scans.
+cake_mq_patch="$OPENWRT/target/linux/generic/hack-6.18/707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
+grep -Fq "mq_flow_weight = CAKE_MQ_FLOW_WEIGHT" "$cake_mq_patch" || {
+  echo "::error::PR #27039 707 is missing non-zero flow-weight initialization"
+  exit 1
+}
+grep -Fq "CAKE_MQ_HOSTS_FLOWS" "$cake_mq_patch" || {
+  echo "::error::PR #27039 707 is missing the bounded host-scan budget"
+  exit 1
+}
+active_flow_patch="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"
+grep -Fq "cake_flow_active" "$active_flow_patch" || {
+  echo "::error::PR #27039 730-03 is not the expected active-flow lookup optimisation"
+  exit 1
 }
 
-# PR #27039 CAKE order: RCU fix, tin fix, autorate/SCTP fixes.
-copy_patch "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch" "target/linux/generic/backport-6.18"
-copy_patch "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch" "target/linux/generic/backport-6.18"
-copy_patch "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch" "target/linux/generic/pending-6.18"
-copy_patch "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch" "target/linux/generic/pending-6.18"
-
-# NAT hashing and dequeue response improvements.
-copy_patch "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch" "target/linux/generic/hack-6.18"
-replace_known_upstream_709_patch
-
-# Single integrated image: CAKE-MQ 707 rate sharing and independent CAKE
-# scheduling/flow-hash improvements. The disputed whole-aggregate GSO
-# retention patch 730-03 and its local runtime switch 731 are deliberately
-# excluded; standard CAKE split-GSO handling remains in use.
-copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch" "target/linux/generic/hack-6.18"
-copy_patch "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch" "target/linux/generic/pending-6.18"
-copy_patch "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch" "target/linux/generic/pending-6.18"
-copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch" "target/linux/generic/pending-6.18"
-
-
-
-
-echo "CAKE_MQ stage selected: $STAGE (standard split-GSO behavior; 730-03/731 excluded)"
+echo "CAKE_MQ_STAGE=$STAGE: PR #27039 owns the complete CAKE patch stack; inventory and safety checks passed."

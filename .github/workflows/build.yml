@@ -243,6 +243,9 @@ jobs:
           make -j1 V=s
         fi
 
+    - name: Verify JioRouter BDF packages after full firmware build
+      run: python3 scripts/verify-ipq-wifi-bdf.py --built
+
     - name: Verify generated Linux kernel configuration
       run: bash scripts/verify-kernel-config.sh
 

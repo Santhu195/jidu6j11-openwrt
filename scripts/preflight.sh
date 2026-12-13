@@ -131,7 +131,9 @@ for prefix in ("0363", "0364", "0365", "0366", "0371"):
 if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
     sys.exit("obsolete 0366 is still present; PR #24191 must replace it")
 
-expected_cake = {
+# Local files under experiments/cake-mq are archived review snapshots only.
+# The build uses PR #27039 as its sole source of CAKE patch code.
+expected_cake_archive = {
     "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch",
     "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
     "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch",
@@ -144,55 +146,45 @@ expected_cake = {
     "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
 }
 cake_dir = root / "experiments/cake-mq"
-present_cake = {p.name for p in cake_dir.glob("*.patch")}
+present_cake_archive = {p.name for p in cake_dir.glob("*.patch")}
 cake_stage = os.environ.get("CAKE_MQ_STAGE", "cake-707")
 if cake_stage != "cake-707":
     sys.exit("the firmware must use the single cake-707 image")
-if present_cake != expected_cake:
-    sys.exit("CAKE_MQ source patch inventory is incomplete or unexpected")
-dequeue_patch = (cake_dir / "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch").read_text()
-if any(token in dequeue_patch for token in (
-    "bool same_flow = false, whole = false;",
-    "s64 grown_bytes = 0;",
-    "u32 adjlen = 0;",
-)):
-    sys.exit("CAKE 709 still depends on enqueue variables supplied by removed 730-03")
-if "q->deq_throttled = false;" not in dequeue_patch:
-    sys.exit("CAKE 709 dequeue-throttle state reset is missing")
-expected_enqueue_context = (
-    "\tktime_t now = ktime_get();\n"
-    "+\tu32 enq_qlen = sch->q.qlen;\n"
-    " \tstruct cake_tin_data *b;\n"
-    " \tstruct cake_flow *flow;\n"
-    " \tbool same_flow = false;\n"
-)
-if expected_enqueue_context not in dequeue_patch:
-    sys.exit("CAKE 709 enqueue hunk context is not rebased to the source declaration order")
-if "q->config->flow_mode" not in dequeue_patch:
-    sys.exit("CAKE 709 enqueue context does not match the cake_mq config layout")
+if present_cake_archive != expected_cake_archive:
+    sys.exit("historical CAKE review-snapshot inventory is incomplete or unexpected")
+
 stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
-if ('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"' not in stage_script or
-    'copy_patch "730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' in stage_script or
-    'copy_patch "731-net-sched-sch_cake-add-runtime-short-GSO-switch.patch"' in stage_script):
-    sys.exit("CAKE patch staging must retain 730-04 and exclude local 730-03/731 runtime patches")
-if ('UPSTREAM_730_03="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"' not in stage_script or
-    'rm -f -- "$UPSTREAM_730_03"' not in stage_script):
-    sys.exit("CAKE staging must remove only the exact disputed upstream 730-03 patch")
-if ("replace_known_upstream_709_patch\n" not in stage_script or
-    'expected_upstream_blob="3a4d4c08054ea771f0d3f44fc4eb9804597720ae"' not in stage_script or
-    'copy_patch "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"' in stage_script):
-    sys.exit("CAKE staging must replace only the exact known upstream 709 patch with the local split-GSO-compatible port")
-if not (stage_script.index("replace_known_upstream_709_patch() {") <
-        stage_script.index("\nreplace_known_upstream_709_patch\n")):
-    sys.exit("CAKE 709 replacement function must be defined before its staging call")
-if 'temporary="$(mktemp "${destination}.local-port.XXXXXX")"' not in stage_script:
-    sys.exit("CAKE 709 replacement must use a unique mktemp file")
-if not (stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') <
-        stage_script.rindex("\nreplace_known_upstream_709_patch\n") <
-        stage_script.index('copy_patch "707-net-sched-sch_cake-share-the-cake_mq-rate')):
-    sys.exit("CAKE 709 replacement must remain after NAT-hash 708 and before CAKE-MQ 707")
-if stage_script.index('copy_patch "708-net-sched-sch_cake-form-the-nat-hash') > stage_script.index('copy_patch "730-04-net-sched-sch_cake-skip-the-dissection'):
-    sys.exit("730-04 must be staged after its NAT-hash prerequisite 708")
+required_pr_names = {
+    "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch",
+    "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
+    "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch",
+    "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
+    "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
+    "710-net-sched-sch_cake-configure-sync_time-via-debugfs.patch",
+    "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch",
+    "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch",
+    "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
+    "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
+    "730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
+}
+missing_pr_names = sorted(name for name in required_pr_names if name not in stage_script)
+if missing_pr_names:
+    sys.exit("CAKE inventory verifier omits PR #27039 patches: " + ", ".join(missing_pr_names))
+if "copy_patch()" in stage_script or "replace_known_upstream_709_patch" in stage_script:
+    sys.exit("CAKE staging must verify PR-owned patches, not copy or replace local duplicates")
+if "keep-short-GSO-aggregates-whole.patch" not in stage_script:
+    sys.exit("CAKE inventory verifier must reject the dropped whole-GSO-aggregate patch")
+if any(token not in stage_script for token in ("cake_wire_len", "max_slack", "cparams.target >> 3")):
+    sys.exit("CAKE inventory verifier must enforce the safe 730-01 timer-slack implementation")
+if any(token not in stage_script for token in ("mq_flow_weight = CAKE_MQ_FLOW_WEIGHT", "CAKE_MQ_HOSTS_FLOWS", "cake_flow_active")):
+    sys.exit("CAKE inventory verifier must enforce the reviewed 707 and 730-03 safety fixes")
+
+import subprocess
+patch_check = subprocess.run(["git", "apply", "--numstat",
+                              str(cake_dir / "730-04-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch")],
+                             text=True, capture_output=True)
+if patch_check.returncode:
+    sys.exit("malformed archived CAKE active-flow reference patch: " + patch_check.stderr.strip())
 
 removed_runtime_files = (
     root / "files/usr/sbin/cake-gso-profile",
@@ -379,10 +371,10 @@ if len(candidates) != 1:
     sys.exit(f"expected one prepared sch_cake.c, found {len(candidates)}")
 source = candidates[0].read_text()
 if "static bool cake_flow_active(" not in source:
-    sys.exit("prepared sch_cake.c is missing retained 730-04 active-flow lookup optimization")
+    sys.exit("prepared sch_cake.c is missing PR #27039 730-03 active-flow lookup optimization")
 if "gso_whole" in source or "cake_gso_dequeue_whole" in source or "cake_split_head(" in source:
     sys.exit("prepared sch_cake.c unexpectedly contains removed 730-03 whole-aggregate split lifecycle")
-print("Retained 730-04 is present in prepared sch_cake.c; removed 730-03 lifecycle symbols are absent.")
+print("PR #27039 730-03 active-flow optimisation is present; dropped whole-GSO-aggregate lifecycle symbols are absent.")
 PY
 kernel_config_fragment="target/linux/qualcommbe/config-6.18"
 for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
