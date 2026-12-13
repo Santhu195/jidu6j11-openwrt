@@ -98,4 +98,3 @@ ethtool-full
 tcpdump-mini
 iwinfo
 zram-swap
-usteer
