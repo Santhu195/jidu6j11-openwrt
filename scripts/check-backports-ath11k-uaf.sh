@@ -7,7 +7,7 @@ MAKEFILE="$OPENWRT/package/kernel/mac80211/Makefile"
 PATCH_DIR="$OPENWRT/package/kernel/mac80211/patches/ath11k"
 ARCHIVE="$OPENWRT/dl/backports-7.2.tar.zst"
 SOURCE_PATCH="$ROOT/experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch"
-DEST_PATCH="$PATCH_DIR/957-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce.patch"
+DEST_PATCH="$PATCH_DIR/9569-wifi-ath11k-fix-use-after-free-in-dp_rx_msdu_coalesce.patch"
 
 version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$MAKEFILE" | head -n1)"
 release="$(sed -n 's/^PKG_RELEASE:=//p' "$MAKEFILE" | head -n1)"
@@ -31,15 +31,6 @@ if [ "$archive_hash" != "$source_hash" ]; then
   echo "::error::Cached mac80211 archive hash mismatch (expected=$source_hash actual=$archive_hash)"
   exit 1
 fi
-for patch in \
-  954-wifi-ath11k-make-external-IRQ-control-idempotent.patch \
-  955-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch; do
-  if [ ! -s "$PATCH_DIR/$patch" ]; then
-    echo "::error::Required custom ath11k patch is missing: $patch"
-    exit 1
-  fi
-done
-
 member="$(tar --zstd -tf "$ARCHIVE" | grep -E '(^|/)drivers/net/wireless/ath/ath11k/dp_rx\.c$' | head -n1 || true)"
 if [ -z "$member" ]; then
   echo "::error::ath11k/dp_rx.c not found inside the exact backports-7.2 archive"
@@ -123,7 +114,7 @@ if [ "$status" != "MISSING" ]; then
 fi
 if [ -e "$DEST_PATCH" ]; then
   if cmp -s "$SOURCE_PATCH" "$DEST_PATCH"; then
-    echo "Conditional PR #24658 UAF patch already staged at ath11k/957."
+    echo "Conditional PR #24658 UAF patch already staged at ath11k/9569."
     exit 0
   fi
   echo "::error::Different ath11k/957 patch already exists; refusing overwrite"
@@ -136,4 +127,4 @@ fi
 
 cp -p "$SOURCE_PATCH" "$DEST_PATCH"
 echo "PR #24658 UAF fix missing in 7.2: staged only the UAF patch as ath11k/957."
-echo "Full 954/955/957/959 order is validated by mac80211 package prepare."
+echo "Conditional PR #24658 UAF patch uses 9569 to avoid colliding with Sahil’s refreshed 957 RXDMA and 958/959 memory patches; mac80211 package prepare validates the complete series."
