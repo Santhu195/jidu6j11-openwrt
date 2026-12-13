@@ -78,9 +78,7 @@ lua
 kmod-nat46
 luci-proto-ipv6
 
-# --- Web UI and certificates ---
-luci
-luci-ssl
+# --- Certificates (luci and luci-ssl are in base.diffconfig) ---
 ca-bundle
 
 # --- Wi-Fi security (FEAT-2) ---

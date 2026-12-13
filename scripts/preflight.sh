@@ -13,9 +13,8 @@ echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
 echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
 echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-cake-707}"
 echo "Additional OpenWrt PRs: ${EXTRA_PRS:-none}"
-echo "iwinfo PRs: ${IWINFO_PRS:-none}"
+echo "iwinfo: verify merged IPQ9574 device ID in pinned upstream source"
 [[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
-[[ " ${IWINFO_PRS:-} " == *" 51 "* ]] || fail "iwinfo PR #51 must remain tracked for the IPQ9574 device ID"
 case "${CAKE_MQ_STAGE:-cake-707}" in
   cake-707) ;;
   *) fail "Only the integrated cake-707 image is supported; select GSO behavior at runtime" ;;
@@ -406,11 +405,9 @@ make package/feeds/packages/adguardhome/download -j1 V=s
 make package/feeds/packages/tailscale/download -j1 V=s
 endstep
 
-step "Verify iwinfo PR #51 source-device check"
+step "Verify merged iwinfo IPQ9574 device ID"
 grep -Eq '^IWINFO_SOURCE_VERSION=[0-9a-f]{40}$' "$ROOT/build-info.env" || fail "iwinfo pinned source revision was not recorded"
-grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" ||
-  grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport' "$ROOT/build-info.env" ||
-  fail "iwinfo PR #51 device-ID source was not verified"
+grep -Fxq 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream' "$ROOT/build-info.env" || fail "merged iwinfo IPQ9574 device ID is not sourced upstream"
 endstep
 
 step "Validate exact Tailscale IPv6 files from the live router"

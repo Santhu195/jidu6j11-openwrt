@@ -11,7 +11,6 @@ OPENWRT_REPO="${OPENWRT_REPO:-https://github.com/openwrt/openwrt.git}"
 OPENWRT_BRANCH="${OPENWRT_BRANCH:-main}"
 PR_NUMBER="${PR_NUMBER:-}"
 EXTRA_PRS="${EXTRA_PRS:-}"
-IWINFO_PRS="${IWINFO_PRS:-}"
 TARGET="${TARGET:-qualcommbe}"
 SUBTARGET="${SUBTARGET:-ipq95xx}"
 SKUS="${SKUS:-6111 6411 6611 6711 6811 6911}"
@@ -96,7 +95,6 @@ PR_NUMBER=$PR_NUMBER
 PR_SHA=$PR_SHA
 EXTRA_PRS="$EXTRA_PRS"
 EXTRA_PR_SHAS="$EXTRA_PR_SHAS"
-IWINFO_PRS="$IWINFO_PRS"
 EOF
 echo "::endgroup::"
 
@@ -151,61 +149,33 @@ copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k 
 echo "::endgroup::"
 
 
-echo "::group::Apply open iwinfo PRs"
-# Keep selected iwinfo backports tracked, but do not reapply a change that
-# is already present in the exact upstream source revision pinned by OpenWrt.
-for n in $IWINFO_PRS; do
-  if [[ ! "$n" =~ ^[0-9]+$ ]]; then
-    echo "::error::Invalid iwinfo PR number: $n"
-    exit 1
-  fi
-
-  need_patch=1
-  if [ "$n" = "51" ]; then
-    iwinfo_makefile="package/network/utils/iwinfo/Makefile"
-    if [ ! -f "$iwinfo_makefile" ]; then
-      echo "::error::Cannot verify iwinfo PR #51: $iwinfo_makefile is missing"
-      exit 1
-    fi
-    iwinfo_source_version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$iwinfo_makefile" | head -n1)"
-    if [[ ! "$iwinfo_source_version" =~ ^[0-9a-f]{40}$ ]]; then
-      echo "::error::Cannot verify iwinfo PR #51: invalid upstream PKG_SOURCE_VERSION"
-      exit 1
-    fi
-    iwinfo_devices="$(mktemp)"
-    if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/openwrt/iwinfo/$iwinfo_source_version/devices.txt" -o "$iwinfo_devices"; then
-      rm -f "$iwinfo_devices"
-      echo "::error::Cannot inspect pinned iwinfo source $iwinfo_source_version"
-      exit 1
-    fi
-    if grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices"; then
-      echo "iwinfo PR #51 is already upstream in $iwinfo_source_version; skipping duplicate patch"
-      need_patch=0
-    else
-      echo "iwinfo PR #51 is not in pinned source $iwinfo_source_version; applying its backport"
-    fi
-    rm -f "$iwinfo_devices"
-
-    printf 'IWINFO_SOURCE_VERSION=%s\n' "$iwinfo_source_version" >> "$ROOT/build-info.env"
-    if [ "$need_patch" -eq 0 ]; then
-      printf 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream\n' >> "$ROOT/build-info.env"
-    fi
-  fi
-
-  if [ "$need_patch" -eq 1 ]; then
-    mkdir -p package/network/utils/iwinfo/patches
-    echo "Fetching iwinfo PR #$n"
-    iwinfo_patch="package/network/utils/iwinfo/patches/900-iwinfo-pr-$n.patch"
-    curl -fsSL --retry 3 "https://github.com/openwrt/iwinfo/pull/$n.patch" -o "$iwinfo_patch"
-    if [ "$n" = "51" ]; then
-      grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_patch" || {
-        echo "::error::iwinfo PR #51 backport does not contain qcom,ipq9574-wifi"
-        exit 1
-      }
-      printf 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=backport\n' >> "$ROOT/build-info.env"
-    fi
-  fi
-done
+echo "::group::Verify merged iwinfo IPQ9574 device ID"
+# iwinfo PR #51 is merged upstream; verify the exact source revision selected by OpenWrt.
+iwinfo_makefile="package/network/utils/iwinfo/Makefile"
+if [ ! -f "$iwinfo_makefile" ]; then
+  echo "::error::Cannot verify merged iwinfo device ID: $iwinfo_makefile is missing"
+  exit 1
+fi
+iwinfo_source_version="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' "$iwinfo_makefile" | head -n1)"
+if [[ ! "$iwinfo_source_version" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "::error::Cannot verify merged iwinfo device ID: invalid upstream PKG_SOURCE_VERSION"
+  exit 1
+fi
+iwinfo_devices="$(mktemp)"
+if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/openwrt/iwinfo/$iwinfo_source_version/devices.txt" -o "$iwinfo_devices"; then
+  rm -f "$iwinfo_devices"
+  echo "::error::Cannot inspect pinned iwinfo source $iwinfo_source_version"
+  exit 1
+fi
+if ! grep -Fq '"qcom,ipq9574-wifi"' "$iwinfo_devices"; then
+  rm -f "$iwinfo_devices"
+  echo "::error::Merged iwinfo PR #51 device ID is missing from pinned source $iwinfo_source_version"
+  exit 1
+fi
+rm -f "$iwinfo_devices"
+printf 'IWINFO_SOURCE_VERSION=%s\n' "$iwinfo_source_version" >> "$ROOT/build-info.env"
+printf 'IWINFO_IPQ9574_DEVICE_ID_SOURCE=upstream\n' >> "$ROOT/build-info.env"
+echo "Merged iwinfo IPQ9574 device ID verified in $iwinfo_source_version"
 echo "::endgroup::"
 
 echo "::group::Fetch pinned standalone QoSmate packages"

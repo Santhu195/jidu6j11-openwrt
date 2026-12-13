@@ -2,7 +2,7 @@
 # Update this manifest only after an explicitly approved Wi-Fi/BDF change.
 fe66cecd4f0962e0256f52d7bfd892da4c26e219  bdf/board-jiorouter_ax6000-jidu6j11.ipq9574
 07473fbd763482e080f751a8437b1066831d9e1e  patches/ath11k/959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch
-7a5efc9250cba2b29b772cd8211d861e007aa794  files/etc/uci-defaults/99-enable-wifi
+75c934f1ae7b2e44ab58d1bea4895eed604e477f  files/etc/uci-defaults/99-enable-wifi
 f377045498eb384da29b96e2712ecab23afbed5b  bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
 60bd3eb27ab138cc908af2645d4f78e028c706f8  bdf/board-jiorouter_ax6000-jidu6111.ipq9574
 9fb4d86a6390f12fd4d3de9d0c1edcebce4f50ed  bdf/board-jiorouter_ax6000-jidu6111.qcn9074
