@@ -74,8 +74,7 @@ lua
 -luci-app-sqm
 -qosify
 
-# --- IPv4/IPv6 transition (464XLAT) ---
-464xlat
+# --- IPv6 LuCI support ---
 kmod-nat46
 luci-proto-ipv6
 

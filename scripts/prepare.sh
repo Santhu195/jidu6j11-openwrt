@@ -383,6 +383,11 @@ for symbol in CONFIG_DEVEL CONFIG_CCACHE; do
   }
 done
 
+grep -Fxq 'CONFIG_TARGET_PER_DEVICE_ROOTFS=y' .config || {
+  echo "::error::CONFIG_TARGET_PER_DEVICE_ROOTFS was dropped by make defconfig; refusing a shared multi-profile rootfs"
+  exit 1
+}
+
 echo "::group::Inspect the exact mac80211 backports source for PR #24658"
 make package/kernel/mac80211/download -j1 V=s
 "$ROOT/scripts/check-backports-ath11k-uaf.sh"

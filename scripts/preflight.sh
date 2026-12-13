@@ -61,7 +61,7 @@ for no, line in enumerate(pkg_file.read_text().splitlines(), 1):
 
 required = {
     "adguardhome", "tailscale", "qosmate", "luci-app-qosmate",
-    "etherwake", "kmod-fs-ksmbd", "kmod-batman-adv", "batctl-default", "miniupnpd-nftables", "luci-app-upnp", "464xlat", "kmod-nat46",
+    "etherwake", "kmod-fs-ksmbd", "kmod-batman-adv", "batctl-default", "miniupnpd-nftables", "luci-app-upnp", "kmod-nat46",
     "kmod-nf-conntrack-netlink", "kmod-nft-compat", "kmod-ip6tables",
     "kmod-ipt-ipset", "kmod-ipt-core", "kmod-ipt-conntrack-extra", "kmod-ipt-ipopt",
     "ethtool-full", "kmod-tcp-bbr", "kmod-sched",
@@ -256,12 +256,12 @@ if len(re.findall(r"^config rule", qos_text, re.M)) != 4:
     sys.exit("Stage 3 requires exactly four QoSmate classification rules")
 
 required_ath11k = {
-    "954-wifi-ath11k-make-external-IRQ-control-idempotent.patch",
-    "955-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
+    "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
+    "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
     "959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch",
+    "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
-    "971-wifi-ath11k-reduce-RAM-footprint-in-low-memory-modes.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -308,7 +308,8 @@ step "Verify resolved package and target configuration"
 cd "$ROOT/openwrt"
 grep -q '^CONFIG_TARGET_qualcommbe=y$' .config || fail "qualcommbe target not selected"
 grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config || fail "ipq95xx subtarget not selected"
-for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp 464xlat kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
+grep -Fxq 'CONFIG_TARGET_PER_DEVICE_ROOTFS=y' .config || fail "per-device rootfs is not enabled after defconfig"
+for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
   grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved: ${pkg}"
 done
 n="$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET:-qualcommbe}_${SUBTARGET:-ipq95xx}_DEVICE_.*=y" .config || true)"
@@ -321,9 +322,6 @@ upnp_defaults="feeds/packages/net/miniupnpd/files/upnpd.config"
 [[ -f "$upnp_defaults" ]] || fail "miniupnpd default UCI configuration missing"
 grep -Eq '^[[:space:]]*option[[:space:]]+enabled[[:space:]]+0([[:space:]]|$)' "$upnp_defaults" || fail "UPnP daemon must remain disabled by default"
 grep -Eq '^[[:space:]]*option[[:space:]]+secure_mode[[:space:]]+1([[:space:]]|$)' "$upnp_defaults" || fail "UPnP secure_mode must remain enabled by default"
-xlat_defaults="$ROOT/files/etc/uci-defaults/81-464xlat-default"
-[[ -f "$xlat_defaults" ]] || fail "464XLAT first-boot default is missing"
-grep -Fq "uci -q set network.iface_464xlat.auto='0'" "$xlat_defaults" || fail "464XLAT interface auto-creation must remain disabled by default"
 endstep
 
 
