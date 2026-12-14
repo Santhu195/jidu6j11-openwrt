@@ -390,7 +390,7 @@ fi
 
 endstep
 
-disputed_cake_patch=disputed_cake_patch="openwrt/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
+disputed_cake_patch="openwrt/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
 [[ ! -e "$disputed_cake_patch" ]] || fail "disputed upstream CAKE 730-03 patch remains in the prepared source tree"
 scripts/verify-protected-wifi.sh
 endstep
