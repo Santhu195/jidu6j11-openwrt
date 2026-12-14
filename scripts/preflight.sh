@@ -97,6 +97,21 @@ for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
     if not re.fullmatch(r"[0-9a-f]{40}", pins[key]):
         sys.exit(f"{key} must be a full 40-character commit SHA")
 
+expected_qosmate_revisions = {
+    "QOSMATE_COMMIT": "083ebd48c2ff4ab6905dfdaad3058bb35518275c",
+    "QOSMATE_LUCI_COMMIT": "11d717d3c1c02a4098098db85f88e39cb91c4051",
+}
+for key, revision in expected_qosmate_revisions.items():
+    if pins[key] != revision:
+        sys.exit(f"{key} must remain pinned to reviewed QoSmate v1.10.0 revision {revision}")
+
+# Keep the custom packaging patch independent of retired absolute runtime paths.
+qosmate_patch = (root / "patches/qosmate/0001-package-autorate-and-cake-mq-defaults.patch").read_text()
+if "/etc/qosmate.d/qosmate-defaults" in qosmate_patch:
+    sys.exit("QoSmate packaging patch hardcodes the retired defaults path")
+if re.search(r"(?m)^\\+[^+]*\\s/etc/qosmate\\.sh(?:\\s|$)", qosmate_patch):
+    sys.exit("QoSmate packaging patch hardcodes the retired /etc/qosmate.sh runtime path")
+
 for directory in (root / "patches/openwrt", root / "patches/packages",
                   root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18",
                   root / "tree/target/linux/generic/backport-6.18",
@@ -308,6 +323,66 @@ endstep
 
 step "Prepare exact OpenWrt source, apply local patches and resolve feeds"
 bash scripts/prepare.sh
+
+step "Verify QoSmate v1.10.0 installed-path migration metadata"
+qosmate_backend="$ROOT/openwrt/package/qosmate"
+qosmate_frontend="$ROOT/openwrt/package/luci-app-qosmate"
+qosmate_fixups="$qosmate_backend/file_fixups.txt"
+qosmate_init="$qosmate_backend/etc/init.d/qosmate"
+qosmate_autorate_init="$qosmate_backend/etc/init.d/qosmate-autorate"
+qosmate_makefile="$qosmate_backend/Makefile"
+qosmate_acl="$qosmate_frontend/root/usr/share/rpcd/acl.d/luci-app-qosmate.json"
+
+[[ -f "$qosmate_fixups" ]] || fail "QoSmate v1.10.0 file_fixups.txt is missing"
+for mapping in \\
+  "/etc/qosmate.sh=/usr/lib/qosmate/qosmate.sh" \\
+  "/etc/qosmate-autorate.sh=/usr/lib/qosmate/qosmate-autorate.sh" \\
+  "/etc/qosmate-autorate-tc.sh=/usr/lib/qosmate/qosmate-autorate-tc.sh" \\
+  "/etc/config/qosmate=/usr/share/qosmate/qosmate-defaults"; do
+  grep -Fqx "$mapping" "$qosmate_fixups" || fail "QoSmate path migration mapping missing: $mapping"
+done
+
+for source_file in \\
+  etc/qosmate.sh \\
+  etc/qosmate-autorate.sh \\
+  etc/qosmate-autorate-tc.sh \\
+  etc/config/qosmate \\
+  etc/init.d/qosmate \\
+  etc/init.d/qosmate-autorate; do
+  [[ -s "$qosmate_backend/$source_file" ]] || fail "QoSmate v1.10.0 source file missing: $source_file"
+done
+
+for library in \\
+  qosmate-lib-tc.sh \\
+  qosmate-lib-hfsc-hybrid.sh \\
+  qosmate-lib-htb.sh \\
+  qosmate-lib-cake.sh; do
+  [[ -s "$qosmate_backend/usr/lib/qosmate/$library" ]] || fail "QoSmate TC library missing: /usr/lib/qosmate/$library"
+done
+
+grep -Fq 'QOSMATE_LIB_DIR=/usr/lib/qosmate' "$qosmate_init" || fail "QoSmate main library directory is not /usr/lib/qosmate"
+grep -Fq 'QOSMATE_MAIN_SCRIPT=\${QOSMATE_LIB_DIR}/qosmate.sh' "$qosmate_init" || fail "QoSmate service does not target /usr/lib/qosmate/qosmate.sh"
+grep -Fq 'QOSMATE_DEFAULTS_FILE=/usr/share/qosmate/qosmate-defaults' "$qosmate_init" || fail "QoSmate defaults do not target /usr/share/qosmate/qosmate-defaults"
+grep -Fq 'QOSMATE_AUTORATE_SCRIPT=\${QOSMATE_LIB_DIR}/qosmate-autorate.sh' "$qosmate_init" || fail "QoSmate autorate path is not under /usr/lib/qosmate"
+grep -Fq 'QOSMATE_AUTORATE_TC_SCRIPT=\${QOSMATE_LIB_DIR}/qosmate-autorate-tc.sh' "$qosmate_init" || fail "QoSmate autorate TC path is not under /usr/lib/qosmate"
+grep -Fq 'AUTORATE_SCRIPT=/usr/lib/qosmate/qosmate-autorate.sh' "$qosmate_autorate_init" || fail "QoSmate autorate service does not target its /usr/lib script"
+
+# The freshly installed v1.10 service performs the first-run migration before sourcing itself again.
+grep -Fq 'if [ "$VERSION" = dev ]; then' "$qosmate_init" || fail "QoSmate v1.10 first-run updater guard is missing"
+grep -Fq 'update -f || return 1' "$qosmate_init" || fail "QoSmate v1.10 first-run forced migration/update is missing"
+
+# Our local patch must still add autorate packaging while relying on v1.10's file-fixup map for final paths.
+grep -Fq './etc/init.d/qosmate-autorate $(1)/etc/init.d/' "$qosmate_makefile" || fail "QoSmate autorate init service is not packaged"
+grep -Fq './etc/qosmate-autorate.sh $(1)/etc/' "$qosmate_makefile" || fail "QoSmate autorate daemon is not packaged"
+grep -Fq './etc/qosmate-autorate-tc.sh $(1)/etc/' "$qosmate_makefile" || fail "QoSmate autorate TC helper is not packaged"
+
+[[ -f "$qosmate_acl" ]] || fail "QoSmate v1.10 LuCI ACL is missing"
+if grep -Fq '"/etc/qosmate.sh"' "$qosmate_acl"; then
+  fail "QoSmate LuCI ACL still grants access to the retired /etc/qosmate.sh path"
+fi
+
+endstep
+
 disputed_cake_patch="openwrt/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-keep-short-GSO-aggregates-whole.patch"
 [[ ! -e "$disputed_cake_patch" ]] || fail "disputed upstream CAKE 730-03 patch remains in the prepared source tree"
 scripts/verify-protected-wifi.sh
