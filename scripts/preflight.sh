@@ -14,7 +14,9 @@ echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
 echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-cake-707}"
 echo "Additional OpenWrt PRs: ${EXTRA_PRS:-none}"
 echo "iwinfo: verify merged IPQ9574 device ID in pinned upstream source"
-[[ " ${EXTRA_PRS:-} " == *" 27039 "* ]] || fail "OpenWrt PR #27039 must be included in this integration build"
+for required_pr in 27039 27480; do
+  [[ " ${EXTRA_PRS:-} " == *" ${required_pr} "* ]] || fail "OpenWrt PR #${required_pr} must be included in this integration build"
+done
 case "${CAKE_MQ_STAGE:-cake-707}" in
   cake-707) ;;
   *) fail "Only the integrated cake-707 image is supported; select GSO behavior at runtime" ;;
@@ -267,6 +269,14 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
+lazy_monitor_patch = (ath11k_dir / "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch").read_text()
+if "ATH11K_FLAG_MONITOR_STARTED" in lazy_monitor_patch:
+    sys.exit("ath11k 958 is stale: the pdev-time MONITOR_STARTED condition must be removed")
+if "-\tif (ar->ab->hw_params.rxdma1_enable) {" not in lazy_monitor_patch:
+    sys.exit("ath11k 958 must remove eager RXDMA monitor-buffer setup from pdev initialization")
+if "ath11k_dp_rxdma_mon_buf_ring_setup" not in lazy_monitor_patch:
+    sys.exit("ath11k 958 lazy monitor-ring setup entry point is missing")
+
 rc_local = (root / "files/etc/rc.local").read_text()
 if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
     sys.exit("rc.local must contain txcmpl_* affinity only")
@@ -388,6 +398,10 @@ endstep
 step "Apply ath11k/mac80211 patches without compiling the package"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j1 V=s
+mac80211_makefile="package/kernel/mac80211/Makefile"
+grep -Fxq 'PKG_RELEASE:=23' "$mac80211_makefile" || fail "OpenWrt PR #27480 mac80211 PKG_RELEASE bump is missing"
+mac80211_lazy_patch="package/kernel/mac80211/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
+cmp -s "$ROOT/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch" "$mac80211_lazy_patch" || fail "prepared ath11k 958 does not exactly match the protected local patch"
 endstep
 
 step "Verify AdGuard Home and Tailscale feed sources"

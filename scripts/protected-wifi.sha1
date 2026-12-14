@@ -17,5 +17,5 @@ e125112921bdffa413af7a6c1f3070fdb15df829  bdf/board-jiorouter_ax6000-jidu6811.qc
 852825f21b7e7c0ecd5985e9c188569a33f5d997  bdf/board-jiorouter_ax6000-jidu6911.ipq9574
 e9cc628114e56154c368edb48a0c0e30a036839e  bdf/board-jiorouter_ax6000-jidu6911.qcn9074
 4cb70365f440f8f2c56d11607b0770b266ac7dbc  patches/ath11k/957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch
-a957662c707e1f3606af49a90c8c5954b241a731  patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch
+881d1a4a5c78c165d3ee1d699a0671364a64fd6e  patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch
 53a2b0793c761708c9fadc156247e28f41d30002  patches/ath11k/959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch

@@ -11,18 +11,17 @@ interface is active.
 Defer populating rxdma_mon_buf_ring until monitor mode is started via
 ath11k_dp_tx_htt_monitor_mode_ring_config(), before enabling full monitor
 mode or configuring the HTT monitor RX filter. If the ring already holds
-buffers (e.g. monitor stop followed by restart) or monitor mode was
-already active during setup, reuse the existing buffers. Once populated,
-buffers remain in the ring until pdev teardown in
-ath11k_dp_rx_pdev_free() so stopping monitor mode does not race with
+buffers (e.g. monitor stop followed by restart), reuse the existing
+buffers. Once populated, buffers remain in the ring until pdev teardown
+in ath11k_dp_rx_pdev_free() so stopping monitor mode does not race with
 NAPI/DMA or desynchronize the LMAC SRNG pointers.
 
 Signed-off-by: Sahil Bakshi <sahilbakshi2001@gmail.com>
 ---
- drivers/net/wireless/ath/ath11k/dp_rx.c | 31 ++++++++++++++++++++++++-
+ drivers/net/wireless/ath/ath11k/dp_rx.c | 33 +++++++++++++++++++++----
  drivers/net/wireless/ath/ath11k/dp_rx.h |  1 +
  drivers/net/wireless/ath/ath11k/dp_tx.c |  7 ++++++
- 3 files changed, 38 insertions(+), 1 deletion(-)
+ 3 files changed, 36 insertions(+), 5 deletions(-)
 
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
@@ -61,16 +60,18 @@ Signed-off-by: Sahil Bakshi <sahilbakshi2001@gmail.com>
  static int ath11k_dp_rxdma_pdev_buf_setup(struct ath11k *ar)
  {
  	struct ath11k_pdev_dp *dp = &ar->dp;
-@@ -501,7 +529,8 @@ static int ath11k_dp_rxdma_pdev_buf_setup(struct ath11k *ar)
+@@ -499,11 +527,6 @@ static int ath11k_dp_rxdma_pdev_buf_setup(struct ath11k *ar)
  
  	ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_BUF);
  
 -	if (ar->ab->hw_params.rxdma1_enable) {
-+	if (ar->ab->hw_params.rxdma1_enable &&
-+	    test_bit(ATH11K_FLAG_MONITOR_STARTED, &ar->monitor_flags)) {
- 		rx_ring = &dp->rxdma_mon_buf_ring;
- 		ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_MONITOR_BUF);
- 	}
+-		rx_ring = &dp->rxdma_mon_buf_ring;
+-		ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_MONITOR_BUF);
+-	}
+-
+ 	for (i = 0; i < ab->hw_params.num_rxdma_per_pdev; i++) {
+ 		rx_ring = &dp->rx_mon_status_refill_ring[i];
+ 		ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_MONITOR_STATUS);
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.h
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.h
 @@ -91,6 +91,7 @@ int ath11k_dp_rx_mon_status_bufs_replenish(struct ath11k_base *ab, int mac_id,
