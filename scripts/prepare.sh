@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Clone OpenWrt, merge the device-support PR, apply patches, set up feeds and .config.
 # Run from anywhere; works relative to the repo root.
-# Env: OPENWRT_REPO, OPENWRT_BRANCH, PR_NUMBER, EXTRA_PRS, TARGET, SUBTARGET, EXPECTED_DEVICES
+# Env: OPENWRT_REPO, OPENWRT_BRANCH, PR_NUMBER, EXTRA_PRS, TARGET, SUBTARGET, EXPECTED_DEVICES, VARIANT
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,6 +14,14 @@ EXTRA_PRS="${EXTRA_PRS:-}"
 TARGET="${TARGET:-qualcommbe}"
 SUBTARGET="${SUBTARGET:-ipq95xx}"
 SKUS="${SKUS:-6111 6411 6611 6711 6811 6911}"
+VARIANT="${VARIANT:-standard}"
+case "$VARIANT" in
+  standard|minimal) ;;
+  *)
+    echo "::error::Unknown VARIANT '$VARIANT' (expected standard or minimal)"
+    exit 1
+    ;;
+esac
 
 git config --global user.name "ci"
 git config --global user.email "ci@localhost"
@@ -95,6 +103,7 @@ PR_NUMBER=$PR_NUMBER
 PR_SHA=$PR_SHA
 EXTRA_PRS="$EXTRA_PRS"
 EXTRA_PR_SHAS="$EXTRA_PR_SHAS"
+VARIANT=$VARIANT
 EOF
 echo "::endgroup::"
 
@@ -324,17 +333,26 @@ fi
 cat "$ROOT/config/base.diffconfig" >> .config
 
 # extra-packages.txt: one package per line, "#" comments allowed.
-# A leading "-" removes a package (e.g. "-ppp").
-if [ -f "$ROOT/config/extra-packages.txt" ]; then
-  awk '
-    /^[[:space:]]*(#|$)/ { next }
-    {
-      p = $1
-      if (substr(p, 1, 1) == "-") print "# CONFIG_PACKAGE_" substr(p, 2) " is not set"
-      else                        print "CONFIG_PACKAGE_" p "=y"
-    }
-  ' "$ROOT/config/extra-packages.txt" >> .config
-fi
+# The minimal profile intentionally omits this optional package layer only.
+case "$VARIANT" in
+  standard)
+    if [ ! -f "$ROOT/config/extra-packages.txt" ]; then
+      echo "::error::config/extra-packages.txt is required for VARIANT=standard"
+      exit 1
+    fi
+    awk '
+      /^[[:space:]]*(#|$)/ { next }
+      {
+        p = $1
+        if (substr(p, 1, 1) == "-") print "# CONFIG_PACKAGE_" substr(p, 2) " is not set"
+        else                        print "CONFIG_PACKAGE_" p "=y"
+      }
+    ' "$ROOT/config/extra-packages.txt" >> .config
+    ;;
+  minimal)
+    echo "VARIANT=minimal: skipping config/extra-packages.txt; all source, kernel, Wi-Fi, BDF and rootfs overlays remain enabled."
+    ;;
+esac
 
 cat >> .config <<'EOF'
 CONFIG_DEVEL=y

@@ -8,7 +8,14 @@ fail() { echo "::error::$*"; exit 1; }
 step() { echo "::group::$*"; }
 endstep() { echo "::endgroup::"; }
 
+VARIANT="${VARIANT:-standard}"
+case "$VARIANT" in
+  standard|minimal) ;;
+  *) fail "Unknown VARIANT '$VARIANT' (expected standard or minimal)" ;;
+esac
+
 echo "Preflight commit: $(git rev-parse HEAD)"
+echo "Firmware package profile: $VARIANT"
 echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
 echo "OpenWrt branch: ${OPENWRT_BRANCH:-main}"
 echo "CAKE_MQ experiment stage: ${CAKE_MQ_STAGE:-cake-707}"
@@ -400,9 +407,18 @@ cd "$ROOT/openwrt"
 grep -q '^CONFIG_TARGET_qualcommbe=y$' .config || fail "qualcommbe target not selected"
 grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config || fail "ipq95xx subtarget not selected"
 grep -Fxq 'CONFIG_TARGET_PER_DEVICE_ROOTFS=y' .config || fail "per-device rootfs is not enabled after defconfig"
-for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
-  grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved: ${pkg}"
-done
+if [[ "$VARIANT" == "standard" ]]; then
+  for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
+    grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved in standard profile: ${pkg}"
+  done
+else
+  # These router daemons must not leak into the base-only package profile.
+  for pkg in adguardhome tailscale qosmate luci-app-qosmate; do
+    if grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+      fail "minimal profile unexpectedly selected optional service package: ${pkg}"
+    fi
+  done
+fi
 n="$(grep -cE "^CONFIG_TARGET_DEVICE_${TARGET:-qualcommbe}_${SUBTARGET:-ipq95xx}_DEVICE_.*=y" .config || true)"
 [[ "$n" -eq "${EXPECTED_DEVICES:-6}" ]] || fail "expected ${EXPECTED_DEVICES:-6} device profiles, found $n"
 grep -q '^CONFIG_ETHTOOL_NETLINK=y$' target/linux/generic/config-6.18 || fail "CONFIG_ETHTOOL_NETLINK is not enabled in Linux 6.18"

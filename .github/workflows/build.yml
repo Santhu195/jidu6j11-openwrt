@@ -17,6 +17,13 @@ on:
         description: "Run source and patch preflight without starting the full firmware build"
         type: boolean
         default: false
+      variant:
+        description: "Firmware package profile; standard is the normal full-featured image"
+        type: choice
+        options:
+          - standard
+          - minimal
+        default: standard
   schedule:
     - cron: "30 20 * * *" # 02:00 IST, daily
 
@@ -45,6 +52,8 @@ jobs:
     name: Source, kernel and package-patch preflight
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      VARIANT: ${{ inputs.variant || 'standard' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -70,6 +79,8 @@ jobs:
   check:
 
     runs-on: ubuntu-latest
+    env:
+      VARIANT: ${{ inputs.variant || 'standard' }}
     outputs:
       build: ${{ steps.check.outputs.build }}
       hash: ${{ steps.check.outputs.hash }}
@@ -97,7 +108,8 @@ jobs:
           done
           packages_feed=$(git ls-remote https://git.openwrt.org/feed/packages.git HEAD | cut -f1)
           own=$(git ls-tree -r HEAD -- .gitattributes .github/workflows config patches experiments tree files bdf feeds.conf.default.d scripts | sha256sum | cut -d' ' -f1)
-          hash=$(echo "$up $pr $extra $packages_feed $own $CAKE_MQ_STAGE" | sha256sum | cut -c1-16)
+          # Standard and minimal images must have distinct build identities.
+          hash=$(echo "$up $pr $extra $packages_feed $own $CAKE_MQ_STAGE $VARIANT" | sha256sum | cut -c1-16)
 
           last=$(gh release view --json body -q .body 2>/dev/null | grep -oP 'Build-Hash: \K\w+' || true)
           echo "current=$hash last=$last"
@@ -117,6 +129,8 @@ jobs:
     if: needs.preflight.result == 'success' && needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      VARIANT: ${{ inputs.variant || 'standard' }}
 
     steps:
     - name: Checkout Code
@@ -273,6 +287,7 @@ jobs:
         echo "  Target  : $(grep 'CONFIG_TARGET_BOARD' .config | cut -d= -f2 | tr -d '\"')"
         echo "  Subtarget: $(grep 'CONFIG_TARGET_SUBTARGET' .config | cut -d= -f2 | tr -d '\"')"
         echo "  CAKE_MQ stage: $CAKE_MQ_STAGE"
+        echo "  Package profile: $VARIANT"
         echo "  Devices :"
         grep -E '^CONFIG_TARGET_DEVICE_.*=y' .config | sed -E 's/.*_DEVICE_(.*)=y/    - \1/'
 
@@ -327,6 +342,21 @@ jobs:
         find "$d" -maxdepth 1 -type f \
           \( -name '*sysupgrade*' -o -name '*initramfs*' \) \
           -exec cp {} out/ \;
+
+        # Keep standard filenames unchanged. Mark minimal artifacts explicitly
+        # so the two package profiles can never be confused during flashing.
+        if [ "$VARIANT" = "minimal" ]; then
+          for f in out/*; do
+            [ -f "$f" ] || continue
+            base="$(basename "$f")"
+            case "$base" in
+              *-squashfs-sysupgrade*) new="${base/-squashfs-sysupgrade/-minimal-squashfs-sysupgrade}" ;;
+              *-initramfs-uImage*)    new="${base/-initramfs-uImage/-minimal-initramfs-uImage}" ;;
+              *) continue ;;
+            esac
+            [ "$new" = "$base" ] || mv "$f" "out/$new"
+          done
+        fi
         ls -lh out
 
     - name: Publish release
@@ -337,11 +367,15 @@ jobs:
         bash scripts/gen-release-notes.sh out > release-notes.md
         (cd out && sha256sum * > sha256sums)
 
-        tag="snapshot-$(date -u +%Y%m%d)-$CAKE_MQ_STAGE"
+        variant_suffix=""
+        if [ "$VARIANT" = "minimal" ]; then
+          variant_suffix="-minimal"
+        fi
+        tag="snapshot-$(date -u +%Y%m%d)-$CAKE_MQ_STAGE$variant_suffix"
         gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
         gh release create "$tag" out/* \
           --target "$GITHUB_SHA" \
-          --title "Snapshot $(date -u +%Y-%m-%d) ($CAKE_MQ_STAGE)" \
+          --title "Snapshot $(date -u +%Y-%m-%d) ($CAKE_MQ_STAGE, $VARIANT)" \
           --notes-file release-notes.md
 
         gh release list --limit 100 --json tagName -q '.[].tagName' \

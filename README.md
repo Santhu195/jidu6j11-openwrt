@@ -1,7 +1,7 @@
 # OpenWrt snapshots for Jio Router AX6000 (JIDU6J11)
 
-[![Build](https://github.com/SahilB69/jidu6j11-openwrt/actions/workflows/build.yml/badge.svg)](https://github.com/SahilB69/jidu6j11-openwrt/actions/workflows/build.yml)
-[![Latest release](https://img.shields.io/github/v/release/SahilB69/jidu6j11-openwrt?label=latest%20snapshot)](https://github.com/SahilB69/jidu6j11-openwrt/releases/latest)
+[![Build](https://github.com/Santhu195/jidu6j11-openwrt/actions/workflows/build.yml/badge.svg)](https://github.com/Santhu195/jidu6j11-openwrt/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/SahilB69/jidu6j11-openwrt?label=latest%20snapshot)](https://github.com/Santhu195/jidu6j11-openwrt/releases/latest)
 
 Unofficial daily OpenWrt snapshot builds for the Jio Router AX6000 (JIDU6J11, IPQ9554), covering all six SKUs. Each build adds the device support that isn't in official OpenWrt yet, a few extra patches, and a set of useful packages.
 
@@ -30,10 +30,11 @@ These differences affect Wi-Fi range and thermals, so keep them in mind when com
 
 ## Downloads
 
-Builds are published on the [Releases page](https://github.com/SahilB69/jidu6j11-openwrt/releases) as `snapshot-YYYYMMDD`. The last 7 daily releases are kept, and older ones are deleted automatically. Each release contains:
+Builds are published on the [Releases page](https://github.com/Santhu195/jidu6j11-openwrt/releases). The standard profile keeps the existing `snapshot-YYYYMMDD-cake-707` release naming; an optional minimal build uses a separate `-minimal` release suffix.
 
-- **Sysupgrade images**, one per SKU. Pick the one that matches your device.
-- **`initramfs-uImage.itb`**, an image that boots from RAM. Use it for a first install or for recovery.
+- **Standard (default):** includes `config/extra-packages.txt`, including Tailscale, QoSmate, AdGuard Home, Etherwake, USB/storage and diagnostic packages.
+- **Minimal (manual opt-in):** starts from `config/base.diffconfig` and skips only `config/extra-packages.txt`. It retains the same OpenWrt/PR base, all six device profiles, reviewed BDF files, kernel and ath11k patches, CAKE changes, and rootfs overlays.
+- **Sysupgrade and initramfs images** are SKU-specific. Match the exact JIDU SKU and profile before flashing.
 - **`sha256sums`**, for checking that a download is intact.
 
 GitHub also adds a "Source code" archive to every release. It only holds this repo's files (configs, scripts, patches), not OpenWrt itself.
@@ -48,7 +49,7 @@ GitHub also adds a "Source code" archive to every release. It only holds this re
 ## What's included
 
 - **OpenWrt `main` with device support merged in.** The Jio AX6000 isn't in official snapshots yet, so each build merges [PR #26498](https://github.com/openwrt/openwrt/pull/26498) on top of the current `main`. This goes away once the PR is merged upstream.
-- **Custom Wi-Fi board data and driver patches.** The original 786 KB IPQ9574 and QCN9074 multi-variant BDF containers remain preserved byte-for-byte. Twelve additional per-SKU board files provide the matching single JIDU calibration variant for each of the six device packages. Preflight checks the bus descriptors and calibration markers, and the smoke-build verifies the exact `board-2.bin` files and APK file-list metadata. Ath11k patches in `patches/ath11k/` are added to the mac80211 package, including per-ring RXDMA page-fragment caches (957), lazy monitor-buffer allocation (958), and datapath ring scaling on systems with 512 MiB RAM or less (959).
+- **Custom Wi-Fi board data and driver patches.** The original 786 KB IPQ9574 and QCN9074 multi-variant BDF containers remain preserved byte-for-byte. Twelve additional per-SKU board files provide the matching single JIDU calibration variant for each of the six device packages. Although the upstream firmware source now lists all six Jio packages, the local BDF overlay is deliberately retained: ten of the twelve reviewed per-SKU files differ byte-for-byte from the current upstream bundle, and the original multi-variant containers are not present there. Preflight locks these files and checks bus descriptors/calibration markers; the smoke-build verifies the exact `board-2.bin` contents and APK file-list metadata. Ath11k patches in `patches/ath11k/` remain layered on top, including per-ring RXDMA page-fragment caches (957), lazy monitor-buffer allocation (958), and datapath ring scaling on systems with 512 MiB RAM or less (959).
 - **iwinfo support.** The IPQ9574 device-ID change from [iwinfo PR #51](https://github.com/openwrt/iwinfo/pull/51) is merged upstream. Preparation verifies that `qcom,ipq9574-wifi` exists in the exact iwinfo source revision pinned by OpenWrt; no local PR backport is applied.
 - **Patched Wi-Fi regulatory domain.** A custom ath11k patch provides a merged FCC regulatory domain, enabling up to 30 dBm transmit power across supported 5 GHz channels and channel widths.
 - **Wi-Fi enabled by default.** A `uci-defaults` script automatically enables all configured Wi-Fi radios and interfaces on first boot.
@@ -62,7 +63,7 @@ GitHub also adds a "Source code" archive to every release. It only holds this re
 
 ## How the builds work
 
-- The workflow ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs a fast source/patch preflight on every push to `experiment/jidu6611-mainline-gaming`, including commits that do not trigger a firmware build. Preflight checks scripts and package selections, rejects overlay collisions, verifies locked Wi-Fi/BDF files, resolves feeds and package configuration, prepares the Linux kernel patch series, and runs the mac80211 package's prepare target to apply the full ath11k/Wi-Fi patch series. It does **not** compile the kernel or packages and does not create a firmware image. A failed preflight blocks the image-build job. The firmware job performs the actual compilation once. Scheduled and manually dispatched runs also pass through the same gate. The firmware build still runs daily at 02:00 IST (20:30 UTC), or manually from the Actions tab; tick "Build even if nothing changed" to force a build.
+- The workflow ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs a source/patch preflight on pushes and before image builds. Preflight checks scripts and package selections, rejects overlay collisions, verifies locked Wi-Fi/BDF files, resolves feeds and package configuration, prepares the Linux kernel patch series, and applies the full ath11k/Wi-Fi patch series without compiling the firmware. A failed preflight blocks the image-build job. Scheduled builds and manual runs use the standard profile by default; a manual `workflow_dispatch` can select `minimal`, and the selected profile is included in the build hash and release identity. Pushes remain preflight-only unless the commit message contains `[full-build]`.
 - It first checks whether anything changed: the OpenWrt `main` commit, the device-support PR, or files in this repo (including the pinned external package revisions and local package patches). If not, it skips the build, so you only get a new release when there is something new.
 - All six SKUs are built in a single run and published together.
 - OpenWrt source downloads and compiler output use separate reusable caches. The preflight performs its targeted source checks without writing a duplicate download-cache snapshot. The firmware job restores the latest complete download cache and updates it once after the build; the compiler cache is restored and saved separately. OpenWrt's in-tree ccache is explicitly enabled through `CONFIG_DEVEL=y` and `CONFIG_CCACHE=y`, and the build verifies that the ccache binary exists and reports real cache statistics. Large `build_dir` and `staging_dir` trees are deliberately not cached because they are bulky and can become incompatible when the OpenWrt/kernel revision changes.

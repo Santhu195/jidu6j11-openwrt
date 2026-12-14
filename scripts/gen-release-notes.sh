@@ -10,6 +10,21 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # shellcheck disable=SC1091
 source "$ROOT/build-info.env"
+VARIANT="${VARIANT:-standard}"
+case "$VARIANT" in
+  standard)
+    variant_label="Standard"
+    variant_description="includes config/extra-packages.txt"
+    ;;
+  minimal)
+    variant_label="Minimal"
+    variant_description="omits optional extra packages but retains the custom BDF, kernel, ath11k, CAKE and rootfs overlays"
+    ;;
+  *)
+    echo "Unknown firmware package profile in build metadata: $VARIANT" >&2
+    exit 1
+    ;;
+esac
 
 declare -A UART=(
   [6111]="3.3 V" [6411]="3.3 V" [6611]="3.3 V"
@@ -22,6 +37,8 @@ cat <<EOF
 Unofficial OpenWrt snapshot builds for the Jio Router AX6000 (JIDU6J11). Not affiliated with Jio or the OpenWrt project.
 
 > **Check your SKU before flashing.** Images are SKU-specific (wifi calibration and UART voltage differ). Flashing the wrong one can break wifi.
+
+**Firmware profile:** $variant_label — $variant_description.
 
 | SKU | UART | Sysupgrade image | Size |
 |-----|------|------------------|------|
