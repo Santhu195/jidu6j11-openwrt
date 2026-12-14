@@ -1,7 +1,7 @@
 # OpenWrt snapshots for Jio Router AX6000 (JIDU6J11)
 
 [![Build](https://github.com/Santhu195/jidu6j11-openwrt/actions/workflows/build.yml/badge.svg)](https://github.com/Santhu195/jidu6j11-openwrt/actions/workflows/build.yml)
-[![Latest release](https://img.shields.io/github/v/release/SahilB69/jidu6j11-openwrt?label=latest%20snapshot)](https://github.com/Santhu195/jidu6j11-openwrt/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Santhu195/jidu6j11-openwrt?label=latest%20snapshot)](https://github.com/Santhu195/jidu6j11-openwrt/releases/latest)
 
 Unofficial daily OpenWrt snapshot builds for the Jio Router AX6000 (JIDU6J11, IPQ9554), covering all six SKUs. Each build adds the device support that isn't in official OpenWrt yet, a few extra patches, and a set of useful packages.
 
