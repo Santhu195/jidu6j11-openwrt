@@ -1,21 +1,21 @@
 # Git blob SHA-1 locks for RF calibration/regulatory/Wi-Fi files.
-# Update this manifest only after an explicitly approved Wi-Fi/BDF change.
+# Active per-SKU BDFs refreshed from SahilB69/main 810cfc8 (PR #215-based 30 dBm board-data revision).
 fe66cecd4f0962e0256f52d7bfd892da4c26e219  bdf/board-jiorouter_ax6000-jidu6j11.ipq9574
 07473fbd763482e080f751a8437b1066831d9e1e  patches/ath11k/959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch
 75c934f1ae7b2e44ab58d1bea4895eed604e477f  files/etc/uci-defaults/99-enable-wifi
 f377045498eb384da29b96e2712ecab23afbed5b  bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
-60bd3eb27ab138cc908af2645d4f78e028c706f8  bdf/board-jiorouter_ax6000-jidu6111.ipq9574
-9fb4d86a6390f12fd4d3de9d0c1edcebce4f50ed  bdf/board-jiorouter_ax6000-jidu6111.qcn9074
-9d861cd60d2e83781b977072148c0070c4a206ed  bdf/board-jiorouter_ax6000-jidu6411.ipq9574
-20f445a5e8887ae3d41d744985ba8382cbe58a07  bdf/board-jiorouter_ax6000-jidu6411.qcn9074
-96735ed2c155a174dd900e6008a26935bfc1a3c0  bdf/board-jiorouter_ax6000-jidu6611.ipq9574
-9f5a902efa89a8aa253b9e77f433f211b35cec07  bdf/board-jiorouter_ax6000-jidu6611.qcn9074
-baba9ca35198b22aeed7ff2b8799f5b1d4e5f66b  bdf/board-jiorouter_ax6000-jidu6711.ipq9574
-435ba72b312fe2dcebdd2958726069c927402425  bdf/board-jiorouter_ax6000-jidu6711.qcn9074
-bb502b221b09867624b42f70e69fffbab3c5cb39  bdf/board-jiorouter_ax6000-jidu6811.ipq9574
-e125112921bdffa413af7a6c1f3070fdb15df829  bdf/board-jiorouter_ax6000-jidu6811.qcn9074
-852825f21b7e7c0ecd5985e9c188569a33f5d997  bdf/board-jiorouter_ax6000-jidu6911.ipq9574
-e9cc628114e56154c368edb48a0c0e30a036839e  bdf/board-jiorouter_ax6000-jidu6911.qcn9074
+791163e4cd5c45bd546d4d7bd8b8777f5f07bc80  bdf/board-jiorouter_ax6000-jidu6111.ipq9574
+cc9047515e824258e7013dd5264e64d32aead184  bdf/board-jiorouter_ax6000-jidu6111.qcn9074
+683a3a34819d59bf47970ec80f4a63322bda69fa  bdf/board-jiorouter_ax6000-jidu6411.ipq9574
+c91d625cac9ef1beb0c6493363052aaf32f4db61  bdf/board-jiorouter_ax6000-jidu6411.qcn9074
+1b90238ea365c16bd2d8682a78bf810938e13d43  bdf/board-jiorouter_ax6000-jidu6611.ipq9574
+44bbea3d94b10a95a761bf4bde73255ecddff9b1  bdf/board-jiorouter_ax6000-jidu6611.qcn9074
+43a4a77c0830524de28041032595f15225a82b0c  bdf/board-jiorouter_ax6000-jidu6711.ipq9574
+f302a5dce396023feda18efdfa06a1cfe6c2ab1b  bdf/board-jiorouter_ax6000-jidu6711.qcn9074
+e83f754fb535e64f9f117eac14206bcb2b01c5ee  bdf/board-jiorouter_ax6000-jidu6811.ipq9574
+e01a71c0ab76bf1d3cf74b1bc1a85c102f375c28  bdf/board-jiorouter_ax6000-jidu6811.qcn9074
+e08727afb34b973cc7ba337bd205c01438d46de2  bdf/board-jiorouter_ax6000-jidu6911.ipq9574
+a49e60195e12659b3dcd9bb3881711670558ccd9  bdf/board-jiorouter_ax6000-jidu6911.qcn9074
 4cb70365f440f8f2c56d11607b0770b266ac7dbc  patches/ath11k/957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch
 881d1a4a5c78c165d3ee1d699a0671364a64fd6e  patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch
 53a2b0793c761708c9fadc156247e28f41d30002  patches/ath11k/959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch
