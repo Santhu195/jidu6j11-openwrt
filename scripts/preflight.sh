@@ -715,6 +715,21 @@ for source in sources:
     print(f"=== prepared dp_rx.c teardown context: {source} ===")
     for number in range(max(0, start - 4), min(len(lines), start + 85)):
         print(f"{number + 1}: {lines[number]!r}")
+
+headers = list(Path("build_dir").glob(
+    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/core.h"
+))
+for header in headers:
+    lines = header.read_text().splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if "struct ath11k_skb_rxcb" in line), None)
+    if start is None:
+        continue
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == "};"),
+               min(len(lines), start + 70))
+    print(f"=== prepared ath11k_skb_rxcb in core.h: {header} ===")
+    for number in range(start, min(len(lines), end + 1)):
+        print(f"{number + 1}: {lines[number]!r}")
 PY
   fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
 fi
