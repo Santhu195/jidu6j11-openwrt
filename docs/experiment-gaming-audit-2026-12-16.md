@@ -58,3 +58,8 @@ Updated the firewall-preserving local package patch and prepare guard for OpenWr
 4. Repeat Quest 3/Moonlight PCVR and Tailscale direct-path tests before promoting anything out of this experiment.
 
 Do not change live QoSmate rates, RTT, packet steering, governor, IRQ affinity, Wi-Fi regulatory settings, BDF blobs, or running Tailscale/IPv6 configuration as part of this experiment.
+
+
+## Preflight correction
+
+The first GitHub preflight run (49771828419) reached the patch inventory checks and stopped because the pre-existing protected regulatory patch `patches/ath11k/959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch` lacked a final newline. A single trailing LF was appended; the patch body and hunk content were not altered. The protected-file SHA-1 manifest was refreshed to the new Git blob hash. The next run is the validation of this formatting-only correction.
