@@ -339,11 +339,12 @@ if len(imported_ath11k) != 19:
     sys.exit(f"expected exactly 19 imported ath11k RX/CPU patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
-    if b"\\r" in patch_data:
+    if bytes([13]) in patch_data:
         sys.exit(f"imported ath11k patch has CRLF line endings: {patch_name}")
-    if not re.match(rb"^From [0-9a-f]{40} Mon Sep 17 00:00:00 2001\\n", patch_data):
+    patch_header = patch_data.split(bytes([10]), 1)[0]
+    if not re.fullmatch(rb"From [0-9a-f]{40} Mon Sep 17 00:00:00 2001", patch_header):
         sys.exit(f"imported ath11k patch is missing a valid git-format-patch header: {patch_name}")
-    if b"\\nSubject: [PATCH" not in patch_data:
+    if bytes([10]) + b"Subject: [PATCH" not in patch_data:
         sys.exit(f"imported ath11k patch is missing its [PATCH] subject: {patch_name}")
 
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
