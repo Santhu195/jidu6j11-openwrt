@@ -437,7 +437,7 @@ for token in (
         sys.exit(f"ath11k 983 does not release/reset RX-buffer table state: {token}")
 
 teardown_match = re.search(
-    r"^@@ [^\n]*ath11k_dp_rxdma_buf_ring_free[^\n]*\n(.*?)(?=^@@ |\Z)",
+    r"^@@ [^\n]*ath11k_dp_rxdma_buf_ring_free[^\n]*\n(.*?)(?=^@@ [^\n]*ath11k_dp_rxdma_ring_buf_setu|\Z)",
     buffer_table_patch, re.M | re.S
 )
 if not teardown_match:
