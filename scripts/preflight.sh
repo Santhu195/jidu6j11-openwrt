@@ -106,7 +106,7 @@ for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
 
 expected_qosmate_revisions = {
     "QOSMATE_COMMIT": "083ebd48c2ff4ab6905dfdaad3058bb35518275c",
-    "QOSMATE_LUCI_COMMIT": "11d717d3c1c02a4098098db85f88e39cb91c4051",
+    "QOSMATE_LUCI_COMMIT": "4f4bc567427b8679c750c5c7ceb85a5d0df9e95a",
 }
 for key, revision in expected_qosmate_revisions.items():
     if pins[key] != revision:
@@ -120,7 +120,8 @@ if re.search(r"(?m)^\+[^\n]*[ \t]/etc/qosmate\.sh(?:[ \t]|$)", qosmate_patch):
     sys.exit("QoSmate packaging patch hardcodes the retired /etc/qosmate.sh runtime path")
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
-                  root / "patches/qosmate", root / "tree/target/linux/qualcommbe/patches-6.18",
+                  root / "patches/qosmate", root / "patches/ath11k",
+                  root / "tree/target/linux/qualcommbe/patches-6.18",
                   root / "tree/target/linux/generic/backport-6.18",
                   root / "experiments/cake-mq", root / "experiments/stability"):
     if not directory.exists():
@@ -147,12 +148,23 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0366", "0371"):
+for prefix in ("0363", "0364", "0365", "0366", "0371", "0372"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
 if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
     sys.exit("obsolete 0366 is still present; PR #24191 must replace it")
+
+ath11k_dir = root / "patches/ath11k"
+expected_ath11k = {
+    "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
+    "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
+    "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
+}
+present_ath11k = {p.name for p in ath11k_dir.glob("*.patch")}
+if present_ath11k != expected_ath11k:
+    sys.exit("ath11k patch inventory is incomplete or unexpected: " +
+             ", ".join(sorted(present_ath11k)))
 
 # Local files under experiments/cake-mq are archived review snapshots only.
 # The build uses PR #27039 as its sole source of CAKE patch code.

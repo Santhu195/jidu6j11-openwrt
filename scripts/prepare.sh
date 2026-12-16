@@ -125,6 +125,22 @@ copy_overlay_tree() {
     relative_path="${source_file#"$source_root"/}"
     destination_file="$destination_root/$relative_path"
     mkdir -p "$(dirname "$destination_file")"
+    # PR #27543 originally names its PPE stats patch 0371; this tree already
+    # owns 0371 for the EDMA Tx queue stop/wake follow-up. The local PPE
+    # backport is 0372. If upstream adopts the original, accept it only when
+    # contents are byte-identical, avoiding duplicate application.
+    if [ "$label" = "tree" ] &&
+       [ "$relative_path" = "target/linux/qualcommbe/patches-6.18/0372-net-ethernet-qualcomm-ppe-fix-tx_errors-underflow.patch" ]; then
+      upstream_ppe_patch="$destination_root/target/linux/qualcommbe/patches-6.18/0371-net-ethernet-qualcomm-ppe-fix-tx_errors-underflow.patch"
+      if [ -e "$upstream_ppe_patch" ]; then
+        if cmp -s "$source_file" "$upstream_ppe_patch"; then
+          echo "Upstream PPE TX error counter fix retained; skip renumbered local copy"
+          continue
+        fi
+        echo "::error::Upstream PPE TX error patch differs from reviewed local backport"
+        return 1
+      fi
+    fi
     if [ -e "$destination_file" ] || [ -L "$destination_file" ]; then
       if [ -f "$destination_file" ] && cmp -s "$source_file" "$destination_file"; then
         echo "Identical overlay file retained: $label/$relative_path"
@@ -271,15 +287,15 @@ for p in "$ROOT"/patches/packages/*.patch; do
     0002-tailscale-upgrade-cleanup.patch)
       tailscale_makefile="feeds/packages/net/tailscale/Makefile"
       tailscale_init="feeds/packages/net/tailscale/files/tailscale.init"
-      if grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" &&
+      if grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" &&
          grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" &&
          grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" &&
          grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" &&
          grep -Fq 'service_stopped()' "$tailscale_init"; then
-        echo "Tailscale 1.106.4 upgrade fix already present; skip duplicate patch"
+        echo "Tailscale 1.106.5 upgrade fix already present; skip duplicate patch"
         continue
       fi
-      if ! grep -Fxq 'PKG_VERSION:=1.106.4' "$tailscale_makefile" ||
+      if ! grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" ||
          ! grep -Fxq 'PKG_RELEASE:=1' "$tailscale_makefile"; then
         echo "::error::Unexpected Tailscale feed version/release; review the upgrade patch"
         exit 1
