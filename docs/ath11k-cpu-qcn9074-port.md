@@ -1,6 +1,6 @@
 # ath11k CPU/RX optimization port for JIDU6611
 
-Status: initial isolated port staged; compile/runtime validation pending.
+Status: isolated port staged; the initial failure was traced to a stale-index mac80211 release patch. The branch now uses a guarded post-PR release bump and has explicit patch-integrity, prepared-source and opt-in module-compile gates. Runtime validation remains pending.
 Branch: `experiment/ath11k-cpu-qcn9074`
 Base: `experiment/gaming` at `e6eb6d5cca650097dae4bc45686e36822807496f`
 Upstream source: [OpenWrt PR #26075](https://github.com/openwrt/openwrt/pull/26075), head `a7552e07ab1cf03aa27b61510191a485e547a884`.
@@ -48,8 +48,8 @@ No live-router settings are modified by this branch.
 
 ## Validation gates
 
-1. Run source/kernel/mac80211 patch preflight. Confirm every patch applies in order without fuzz or rejects.
-2. Compile the mac80211 package and QCN9074 ath11k module.
+1. Run source/kernel/mac80211 patch preflight. Confirm all repository ath11k patches are copied byte-for-byte and the selected page-pool/buffer-table changes are present in prepared source.
+2. Run the opt-in compile gate (`[ath11k-compile]` commit marker or `compile_ath11k` workflow input). It compiles mac80211 and verifies `ath11k.ko`, `ath11k_pci.ko` and `ath11k_ahb.ko`; it does not build firmware images.
 3. Build all six JioRouter profiles and verify all BDF APK contents and sysupgrade metadata.
 4. On hardware, verify both radios, RXDMA/REO counters, monitor start/stop, DMA correctness, memory stability and sustained traffic.
 5. Compare CPU/softirq per packet, throughput, packet loss and latency against the exact `e6eb6d5` baseline.

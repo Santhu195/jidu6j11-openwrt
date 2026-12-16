@@ -323,6 +323,33 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
+# The 19 selected files are the imported RX-fix dependency chain plus the
+# first RX CPU/performance tranche. Keep the six existing router patches
+# separate and validate the imported mbox payloads before contacting upstream.
+local_ath11k = {
+    "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
+    "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
+    "959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch",
+    "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
+    "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
+    "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+}
+imported_ath11k = required_ath11k - local_ath11k
+if len(imported_ath11k) != 19:
+    sys.exit(f"expected exactly 19 imported ath11k RX/CPU patches, found {len(imported_ath11k)}")
+for patch_name in sorted(imported_ath11k):
+    patch_data = (ath11k_dir / patch_name).read_bytes()
+    if b"\\r" in patch_data:
+        sys.exit(f"imported ath11k patch has CRLF line endings: {patch_name}")
+    if not re.match(rb"^From [0-9a-f]{40} Mon Sep 17 00:00:00 2001\\n", patch_data):
+        sys.exit(f"imported ath11k patch is missing a valid git-format-patch header: {patch_name}")
+    if b"\\nSubject: [PATCH" not in patch_data:
+        sys.exit(f"imported ath11k patch is missing its [PATCH] subject: {patch_name}")
+
+release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
+if release_patch.exists():
+    sys.exit("remove the stale-index mac80211 release patch; prepare.sh now applies a guarded 23 -> 24 bump")
+
 lazy_monitor_patch = (ath11k_dir / "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch").read_text()
 if "ATH11K_FLAG_MONITOR_STARTED" in lazy_monitor_patch:
     sys.exit("ath11k 958 is stale: the pdev-time MONITOR_STARTED condition must be removed")
@@ -362,6 +389,13 @@ endstep
 
 step "Prepare exact OpenWrt source, apply local patches and resolve feeds"
 bash scripts/prepare.sh
+
+step "Verify guarded mac80211 package release"
+mac80211_makefile="$ROOT/openwrt/package/kernel/mac80211/Makefile"
+[[ -f "$mac80211_makefile" ]] || fail "prepared mac80211 Makefile is missing"
+[[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || fail "prepared mac80211 Makefile must contain exactly one PKG_RELEASE field"
+grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "prepared mac80211 release must be 24 after the PR #27480 merge"
+endstep
 
 step "Verify QoSmate v1.10.0 installed-path migration metadata"
 qosmate_backend="$ROOT/openwrt/package/qosmate"
@@ -526,13 +560,39 @@ grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad wi
 grep -Fq 'spi-tx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC TX quad width missing"
 endstep
 
-step "Apply ath11k/mac80211 patches without compiling the package"
+step "Apply ath11k/mac80211 patches and verify the prepared RX datapath"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j1 V=s
 mac80211_makefile="package/kernel/mac80211/Makefile"
 grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 24)"
-mac80211_lazy_patch="package/kernel/mac80211/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
-cmp -s "$ROOT/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch" "$mac80211_lazy_patch" || fail "prepared ath11k 958 does not exactly match the protected local patch"
+python3 - <<'PY'
+from pathlib import Path
+import sys
+
+source_patches = Path("../patches/ath11k")
+prepared_patches = Path("package/kernel/mac80211/patches/ath11k")
+if not source_patches.is_dir() or not prepared_patches.is_dir():
+    sys.exit("ath11k patch source or prepared patch directory is missing")
+for patch in sorted(source_patches.glob("*.patch")):
+    prepared = prepared_patches / patch.name
+    if not prepared.is_file() or patch.read_bytes() != prepared.read_bytes():
+        sys.exit(f"prepared ath11k patch differs from repository source: {patch.name}")
+
+rx_sources = list(Path("build_dir").glob(
+    "target-*/linux-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
+))
+if len(rx_sources) != 1:
+    sys.exit(f"expected one prepared ath11k dp_rx.c, found {len(rx_sources)}")
+rx_source = rx_sources[0].read_text()
+for symbol in ("page_pool_dev_alloc_frag", "ath11k_dp_rx_buf_get_id"):
+    if symbol not in rx_source:
+        sys.exit(f"prepared ath11k RX source is missing expected optimization: {symbol}")
+print("All repository ath11k patches are present byte-for-byte in the prepared mac80211 tree.")
+print("Page-pool RX refill and bounded RX-buffer ID-table changes are present in prepared dp_rx.c.")
+PY
+for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
+  grep -Eq "^CONFIG_PACKAGE_${module_pkg}=(m|y)$" .config || fail "JIDU profiles did not select required ath11k module package: ${module_pkg}"
+done
 endstep
 
 step "Verify AdGuard Home and Tailscale feed sources"
@@ -568,8 +628,37 @@ sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
 grep -Eq '^\*/5[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
 endstep
 
+if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+  step "Compile QCN9074 ath11k modules only (no firmware image)"
+  cd "$ROOT/openwrt"
+  for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
+    grep -Eq "^CONFIG_PACKAGE_${module_pkg}=(m|y)$" .config || fail "cannot compile unselected ath11k module package: ${module_pkg}"
+  done
+  make package/kernel/mac80211/compile -j1 V=s
+  python3 - <<'PY'
+from pathlib import Path
+import sys
+
+module_dir = "drivers/net/wireless/ath/ath11k"
+for module in ("ath11k.ko", "ath11k_pci.ko", "ath11k_ahb.ko"):
+    matches = list(Path("build_dir").glob(
+        f"target-*/linux-*/backports-*/{module_dir}/{module}"
+    ))
+    if len(matches) != 1 or not matches[0].is_file() or matches[0].stat().st_size == 0:
+        sys.exit(f"expected one non-empty compiled {module}, found {len(matches)}")
+    print(f"Compiled {module}: {matches[0]} ({matches[0].stat().st_size} bytes)")
+PY
+  endstep
+else
+  echo "ATH11K_COMPILE_ONLY is disabled; compile gate skipped."
+fi
+
 step "Final protected-file audit"
 cd "$ROOT"
 scripts/verify-protected-wifi.sh
-echo "PRE-FLIGHT PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+  echo "PREFLIGHT + ATH11K COMPILE PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, QCN9074 ath11k/PCI/AHB module compilation, package resolution, device profiles and protected Wi-Fi files. No firmware image was built."
+else
+  echo "PRE-FLIGHT PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+fi
 endstep
