@@ -298,6 +298,25 @@ required_ath11k = {
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+    "9695-wifi-ath11k-only-trust-the-RX-checksum-of-a-frame-the-hardware-checked.patch",
+    "9696-wifi-ath11k-drop-decapped-frames-with-a-source-other-than-the-station.patch",
+    "9697-wifi-ath11k-clear-the-crypto-flags-of-the-receive-status-for-each-MSDU.patch",
+    "96971-wifi-ath11k-refill-the-RX-buffers-of-a-reap-that-completed-no-MSDU.patch",
+    "96972-wifi-ath11k-check-the-pdev-id-of-an-RX-buffer-cookie.patch",
+    "96973-wifi-ath11k-check-the-MAC-id-of-a-TX-completion.patch",
+    "969751-wifi-ath11k-free-the-rest-of-an-MSDU-whose-length-ends-early.patch",
+    "969752-wifi-ath11k-fix-the-DMA-direction-of-a-reinjected-RX-buffer.patch",
+    "969753-wifi-ath11k-check-the-RX-error-codes-before-counting-them.patch",
+    "969754-wifi-ath11k-copy-the-peer-address-for-the-RX-debug-message.patch",
+    "969755-wifi-ath11k-drop-a-raw-MPDU-that-comes-in-several-MSDUs.patch",
+    "969756-wifi-ath11k-set-up-the-monitor-reap-timer-on-every-target.patch",
+    "982-wifi-ath11k-use-page_pool-for-the-RX-refill-ring.patch",
+    "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch",
+    "9908-wifi-ath11k-set-the-skb-hash-of-a-received-frame-from-the-hardware.patch",
+    "9916-wifi-ath11k-sync-a-cached-ring-s-new-entries-once-per-head-read.patch",
+    "9917-wifi-ath11k-prefetch-the-buffers-of-the-REO-entries-ahead.patch",
+    "9918-wifi-ath11k-look-the-peer-of-a-received-MSDU-up-once.patch",
+    "9919-wifi-ath11k-take-the-refill-buffer-lock-without-a-second-BH-disable.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -511,7 +530,7 @@ step "Apply ath11k/mac80211 patches without compiling the package"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j1 V=s
 mac80211_makefile="package/kernel/mac80211/Makefile"
-grep -Fxq 'PKG_RELEASE:=23' "$mac80211_makefile" || fail "OpenWrt PR #27480 mac80211 PKG_RELEASE bump is missing"
+grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 24)"
 mac80211_lazy_patch="package/kernel/mac80211/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
 cmp -s "$ROOT/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch" "$mac80211_lazy_patch" || fail "prepared ath11k 958 does not exactly match the protected local patch"
 endstep
@@ -552,5 +571,5 @@ endstep
 step "Final protected-file audit"
 cd "$ROOT"
 scripts/verify-protected-wifi.sh
-echo "PRE-FLIGHT PASSED: source and feed preparation, kernel and ath11k patch application, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
+echo "PRE-FLIGHT PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
 endstep

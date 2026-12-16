@@ -8,6 +8,7 @@ on:
       - integrate/jidu6611-cake-27039
       - integrate/new-gaming-changes
       - experiment/gaming
+      - experiment/ath11k-cpu-qcn9074
   workflow_dispatch:
     inputs:
       force:
