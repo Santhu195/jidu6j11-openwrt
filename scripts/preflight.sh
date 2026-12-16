@@ -347,6 +347,69 @@ for patch_name in sorted(imported_ath11k):
     if bytes([10]) + b"Subject: [PATCH" not in patch_data:
         sys.exit(f"imported ath11k patch is missing its [PATCH] subject: {patch_name}")
 
+# Reject malformed unified diffs before the expensive source download/prepare.
+def validate_unified_patch(patch):
+    lines = patch.read_text().splitlines()
+    hunks = 0
+    i = 0
+    while i < len(lines):
+        match = re.match(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", lines[i])
+        if not match:
+            i += 1
+            continue
+        hunks += 1
+        old_expected = int(match.group(1) or 1)
+        new_expected = int(match.group(2) or 1)
+        old_seen = new_seen = 0
+        j = i + 1
+        while j < len(lines):
+            line = lines[j]
+            if line.startswith(("@@ ", "--- a/", "diff --git ")):
+                break
+            if line == "":
+                sys.exit(f"unprefixed blank line in unified hunk: {patch}:{j + 1}")
+            if line.startswith("\\"):
+                j += 1
+                continue
+            if line[0] == " ":
+                old_seen += 1
+                new_seen += 1
+            elif line[0] == "-":
+                old_seen += 1
+            elif line[0] == "+":
+                new_seen += 1
+            else:
+                sys.exit(f"invalid unified-diff line prefix in {patch}:{j + 1}")
+            j += 1
+        if (old_seen, new_seen) != (old_expected, new_expected):
+            sys.exit(
+                f"unified hunk count mismatch in {patch}:{i + 1}: "
+                f"expected {old_expected}/{new_expected}, got {old_seen}/{new_seen}"
+            )
+        i = j
+    if hunks == 0:
+        sys.exit(f"patch contains no unified-diff hunks: {patch}")
+
+for patch in sorted(ath11k_dir.glob("*.patch")):
+    validate_unified_patch(patch)
+
+page_pool_patch = (ath11k_dir /
+    "982-wifi-ath11k-use-page_pool-for-the-RX-refill-ring.patch").read_text()
+if " struct page_frag_cache frag_cache;" not in page_pool_patch:
+    sys.exit("ath11k 982 no longer carries the local per-ring page-fragment cache context")
+if "ath11k_dp_rx_alloc_skb(rx_ring" not in page_pool_patch or "skb_reserve(skb" not in page_pool_patch:
+    sys.exit("ath11k 982 must retain the local page-fragment allocator as the non-page-pool fallback")
+refill_hunk = page_pool_patch.split("@@ -371", 1)[-1].split("@@ ", 1)[0]
+if ("+" + "\t\t\tskb = dev_alloc_skb(") in refill_hunk or ("+" + "\t\t\t\tskb_pull(") in refill_hunk:
+    sys.exit("ath11k 982 reintroduced the incompatible upstream allocator instead of the local fallback")
+
+buffer_table_patch = (ath11k_dir /
+    "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch").read_text()
+if " struct page_frag_cache frag_cache;" not in buffer_table_patch:
+    sys.exit("ath11k 983 drops the local per-ring page-fragment cache field")
+if " page_frag_cache_drain(&rx_ring->frag_cache);" not in buffer_table_patch:
+    sys.exit("ath11k 983 must preserve the local page-fragment cache drain during teardown")
+
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
 if release_patch.exists():
     sys.exit("remove the stale-index mac80211 release patch; prepare.sh now applies a guarded 23 -> 24 bump")
@@ -584,12 +647,30 @@ rx_sources = list(Path("build_dir").glob(
 ))
 if len(rx_sources) != 1:
     sys.exit(f"expected one prepared ath11k dp_rx.c, found {len(rx_sources)}")
-rx_source = rx_sources[0].read_text()
-for symbol in ("page_pool_dev_alloc_frag", "ath11k_dp_rx_buf_get_id"):
+rx_source_path = rx_sources[0]
+rx_source = rx_source_path.read_text()
+rx_header = (rx_source_path.parent / "dp.h").read_text()
+rx_ring = re.search(r"struct dp_rxdma_ring\s*\{(.*?)\n\};", rx_header, re.S)
+if not rx_ring:
+    sys.exit("prepared ath11k dp.h has no dp_rxdma_ring definition")
+for field in ("struct page_frag_cache frag_cache;", "struct page_pool *page_pool;"):
+    if field not in rx_ring.group(1):
+        sys.exit(f"prepared dp_rxdma_ring is missing preserved RX allocator field: {field}")
+
+for symbol in (
+    "page_pool_dev_alloc_frag", "ath11k_dp_rx_buf_get_id",
+    "ath11k_dp_rx_alloc_skb", "ath11k_dp_rx_buf_is_pp",
+    "page_frag_cache_drain", "page_pool_destroy",
+):
     if symbol not in rx_source:
-        sys.exit(f"prepared ath11k RX source is missing expected optimization: {symbol}")
+        sys.exit(f"prepared ath11k RX source is missing expected hybrid allocator/table symbol: {symbol}")
+
+rejects = list(rx_source_path.parent.glob("*.rej"))
+if rejects:
+    sys.exit("ath11k patch preparation left reject files: " +
+             ", ".join(path.name for path in rejects))
 print("All repository ath11k patches are present byte-for-byte in the prepared mac80211 tree.")
-print("Page-pool RX refill and bounded RX-buffer ID-table changes are present in prepared dp_rx.c.")
+print("Hybrid RX datapath verified: page-pool refill, local page-fragment fallback/drain, and bounded RX-buffer ID table.")
 PY
 for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
   grep -Eq "^CONFIG_PACKAGE_${module_pkg}=(m|y)$" .config || fail "JIDU profiles did not select required ath11k module package: ${module_pkg}"
