@@ -407,8 +407,56 @@ buffer_table_patch = (ath11k_dir /
     "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch").read_text()
 if "\tstruct page_frag_cache frag_cache;" not in buffer_table_patch:
     sys.exit("ath11k 983 drops the local per-ring page-fragment cache field")
-if " page_frag_cache_drain(&rx_ring->frag_cache);" not in buffer_table_patch:
-    sys.exit("ath11k 983 must preserve the local page-fragment cache drain during teardown")
+# Validate the RX-buffer table as a bounded, reversible ID allocator. The
+# teardown hunk must retain the page-fragment cache drain before destroying
+# the page pool; allow the diff's context marker and tab indentation.
+table_invariants = {
+    "ring-sized ID table": r"^\+\s*u32 num = rx_ring->bufs_max \* 2 \+ 1;",
+    "reserved ID zero": r"^\+\s*for \(id = num; id-- > 1;\)",
+    "buffer slot assignment": r"^\+\s*rx_ring->bufs\[id\] = skb;",
+    "bounded lookup": r"^\+\s*if \(unlikely\(id >= rx_ring->num_ids\)\)",
+    "empty free-ID guard": r"^\+\s*if \(unlikely\(!rx_ring->num_free\)\)",
+    "bounded return guard": r"^\+\s*if \(unlikely\(id >= rx_ring->num_ids \|\| !rx_ring->bufs\[id\]\)\)",
+}
+for label, pattern in table_invariants.items():
+    if not re.search(pattern, buffer_table_patch, re.M):
+        sys.exit(f"ath11k 983 is missing its {label} invariant")
+
+if re.search(r"^\+.*\bidr_(?:alloc|find|remove|destroy|init)\s*\(", buffer_table_patch, re.M):
+    sys.exit("ath11k 983 reintroduces IDR operations in the RX-buffer table conversion")
+
+for token in (
+    "kvfree(rx_ring->bufs);",
+    "kvfree(rx_ring->free_ids);",
+    "rx_ring->bufs = NULL;",
+    "rx_ring->free_ids = NULL;",
+    "rx_ring->num_ids = 0;",
+    "rx_ring->num_free = 0;",
+):
+    if token not in buffer_table_patch:
+        sys.exit(f"ath11k 983 does not release/reset RX-buffer table state: {token}")
+
+teardown_match = re.search(
+    r"^@@ [^\\n]*ath11k_dp_rxdma_buf_ring_free[^\\n]*\\n(.*?)(?=^@@ |\\Z)",
+    buffer_table_patch, re.M | re.S
+)
+if not teardown_match:
+    sys.exit("ath11k 983 has no RX-buffer-ring teardown hunk")
+teardown_hunk = teardown_match.group(1)
+drain_match = re.search(
+    r"^[ +]\\s*page_frag_cache_drain\\(&rx_ring->frag_cache\\);$",
+    teardown_hunk, re.M
+)
+pool_destroy_match = re.search(
+    r"^[ +]\\s*page_pool_destroy\\(rx_ring->page_pool\\);$",
+    teardown_hunk, re.M
+)
+if not drain_match:
+    sys.exit("ath11k 983 must preserve the local page-fragment cache drain in RX-ring teardown")
+if not pool_destroy_match:
+    sys.exit("ath11k 983 must destroy the RX page pool after the local cache drain")
+if drain_match.start() >= pool_destroy_match.start():
+    sys.exit("ath11k 983 must drain the local page-fragment cache before destroying the page pool")
 
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
 if release_patch.exists():
