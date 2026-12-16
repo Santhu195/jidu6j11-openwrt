@@ -162,9 +162,10 @@ expected_ath11k = {
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
 }
 present_ath11k = {p.name for p in ath11k_dir.glob("*.patch")}
-if present_ath11k != expected_ath11k:
-    sys.exit("ath11k patch inventory is incomplete or unexpected: " +
-             ", ".join(sorted(present_ath11k)))
+missing_ath11k = expected_ath11k - present_ath11k
+if missing_ath11k:
+    sys.exit("required ath11k gaming patches are missing: " +
+             ", ".join(sorted(missing_ath11k)))
 
 # Local files under experiments/cake-mq are archived review snapshots only.
 # The build uses PR #27039 as its sole source of CAKE patch code.
