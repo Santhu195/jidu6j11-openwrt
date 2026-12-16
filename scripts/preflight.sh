@@ -750,6 +750,7 @@ mac80211_makefile="package/kernel/mac80211/Makefile"
 grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 24)"
 python3 - <<'PY'
 from pathlib import Path
+import re
 import sys
 
 source_patches = Path("../patches/ath11k")
