@@ -403,6 +403,26 @@ refill_hunk = page_pool_patch.split("@@ -371", 1)[-1].split("@@ ", 1)[0]
 if ("+" + "\t\t\tskb = dev_alloc_skb(") in refill_hunk or ("+" + "\t\t\t\tskb_pull(") in refill_hunk:
     sys.exit("ath11k 982 reintroduced the incompatible upstream allocator instead of the local fallback")
 
+# The imported page-pool teardown must be rebased after the earlier local
+# 957 patch, which introduces the private page-fragment cache drain.
+pool_free_hunk_match = re.search(
+    r"^@@ [^\n]*ath11k_dp_rxdma_buf_ring_free[^\n]*\n(.*?)(?=^@@ [^\n]*ath11k_dp_rxdma_ring_buf_setu|\Z)",
+    page_pool_patch, re.M | re.S
+)
+if not pool_free_hunk_match:
+    sys.exit("ath11k 982 page-pool teardown hunk is missing")
+pool_free_hunk = pool_free_hunk_match.group(1)
+cache_drain = re.search(
+    r"^ \tpage_frag_cache_drain\(&rx_ring->frag_cache\);$",
+    pool_free_hunk, re.M
+)
+pool_guard = re.search(r"^\+\s*if \(rx_ring->page_pool\) \{$", pool_free_hunk, re.M)
+pool_destroy = re.search(r"^\+\s*page_pool_destroy\(rx_ring->page_pool\);$", pool_free_hunk, re.M)
+if not cache_drain or not pool_guard or not pool_destroy:
+    sys.exit("ath11k 982 must preserve local cache drain and page-pool release in the ring-free hunk")
+if not (cache_drain.start() < pool_guard.start() < pool_destroy.start()):
+    sys.exit("ath11k 982 must drain private page-fragment cache before destroying the page pool")
+
 buffer_table_patch = (ath11k_dir /
     "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch").read_text()
 if "\tstruct page_frag_cache frag_cache;" not in buffer_table_patch:
