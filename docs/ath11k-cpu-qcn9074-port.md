@@ -48,6 +48,14 @@ No live-router settings are modified by this branch.
 
 ## Validation gates
 
+The preflight now checks the RX-buffer table as a lifecycle, not just by
+searching for one symbol: the ring-sized table and reserved ID 0, bounded
+lookup/return, free-ID exhaustion handling, slot assignment, release/reset of
+both arrays, absence of reintroduced IDR operations, and the teardown ordering
+that drains the local page-fragment cache before page-pool destruction. The
+teardown check is scoped to the `ath11k_dp_rxdma_buf_ring_free()` hunk
+and tolerates patch context markers and tab indentation.
+
 1. Run source/kernel/mac80211 patch preflight. Confirm all repository ath11k patches are copied byte-for-byte and the selected page-pool/buffer-table changes are present in prepared source.
 2. Run the opt-in compile gate (`[ath11k-compile]` commit marker or `compile_ath11k` workflow input). It compiles mac80211 and verifies `ath11k.ko`, `ath11k_pci.ko` and `ath11k_ahb.ko`; it does not build firmware images.
 3. Build all six JioRouter profiles and verify all BDF APK contents and sysupgrade metadata.
