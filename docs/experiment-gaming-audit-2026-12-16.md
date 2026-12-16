@@ -7,11 +7,11 @@ Sahil source-of-truth main: `810cfc86d913a05223a00532520b89c299fa5c4d`, identica
 
 This is an isolated experiment. The base branch and live-router settings are not changed.
 
-## Changes added
+## Changes added and validated baseline improvements
 
 ### ath11k low-memory datapath profile — OpenWrt PR [#27483](https://github.com/openwrt/openwrt/pull/27483)
 
-Added `959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch`. It selects smaller ath11k TX-completion, REO-destination, RXDMA and monitor-status rings when total RAM is at or below 512 MiB; larger systems retain the original ring sizes.
+The exact `959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch` from PR #27483 was already present on the protected base branch, byte-for-byte (Git blob SHA `53a2b0793c761708c9fadc156247e28f41d30002`). It was verified and retained, not duplicated or renumbered. The patch selects smaller ath11k TX-completion, REO-destination, RXDMA and monitor-status rings when total RAM is at or below 512 MiB; larger systems retain the original ring sizes.
 
 The PR report tests the same JioRouter AX6000 platform family (JIDU6411, 444,592 kB MemTotal) alongside existing #27477 and #27480 patches. Reported results: +27,096 kB idle MemAvailable; 5 GHz 160 MHz iperf3 TCP UL 1,892 Mbit/s and DL 1,604 Mbit/s; UDP UL 1,901 Mbit/s with 0.082 ms jitter; UDP DL 1,109 Mbit/s with 0.025 ms jitter and 0.0081% loss. It also reports zero RXDMA overflows, zero HAL REO errors, zero TCL ring-full failures, zero miscellaneous TX failures, and clean dmesg. These are PR-reported results, not yet re-run on this branch.
 
@@ -36,6 +36,7 @@ Updated the firewall-preserving local package patch and prepare guard for OpenWr
 ## Audited and deliberately not duplicated or not adopted
 
 - OpenWrt PR [#27477](https://github.com/openwrt/openwrt/pull/27477): already represented by local ath11k patch 957 with identical patch content. Kept once.
+- Existing custom ath11k regulatory patch `959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch` and IRQ patches `96974` / `96975` remain untouched. Preflight now checks for the three required ath11k improvements as a subset, so it does not reject these additional protected patches.
 - OpenWrt PR [#27480](https://github.com/openwrt/openwrt/pull/27480): already represented by local patch 958 and included in `EXTRA_PRS`; kept once.
 - OpenWrt commits [b29d0ce](https://github.com/openwrt/openwrt/commit/b29d0ce49380a1d75883bcadd373ee19303e43c2) (EDMA RX-ring IRQ affinity) and [c9f0dfb](https://github.com/openwrt/openwrt/commit/c9f0dfbf2b9ba8824dcba0722533f9e070137414) (wake the matching EDMA Tx queue): already in OpenWrt main used by the build. Retain the local 0371 EDMA stop/wake-race follow-up.
 - OpenWrt PR [#27039](https://github.com/openwrt/openwrt/pull/27039): already selected as the CAKE/GSO/flowtable/lockless-PPP source in the existing build pipeline. No duplicate cherry-picks or local CAKE replacement.
