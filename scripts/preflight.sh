@@ -694,7 +694,30 @@ endstep
 
 step "Apply ath11k/mac80211 patches and verify the prepared RX datapath"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
-make package/kernel/mac80211/prepare -j1 V=s
+if ! make package/kernel/mac80211/prepare -j1 V=s; then
+  echo "=== ath11k patch reject files ==="
+  while IFS= read -r reject; do
+    echo "--- $reject"
+    sed -n '1,220p' "$reject"
+  done < <(find build_dir -type f -path '*/drivers/net/wireless/ath/ath11k/*.rej' -print)
+  python3 - <<'PY'
+from pathlib import Path
+
+sources = list(Path("build_dir").glob(
+    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
+))
+for source in sources:
+    lines = source.read_text().splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if "static int ath11k_dp_rxdma_buf_ring_free" in line), None)
+    if start is None:
+        continue
+    print(f"=== prepared dp_rx.c teardown context: {source} ===")
+    for number in range(max(0, start - 4), min(len(lines), start + 85)):
+        print(f"{number + 1}: {lines[number]}")
+PY
+  fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
+fi
 mac80211_makefile="package/kernel/mac80211/Makefile"
 grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 24)"
 python3 - <<'PY'
