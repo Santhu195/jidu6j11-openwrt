@@ -448,35 +448,48 @@ if re.search(r"^\+.*\bidr_(?:alloc|find|remove|destroy|init)\s*\(", buffer_table
 for token in (
     "kvfree(rx_ring->bufs);",
     "kvfree(rx_ring->free_ids);",
+    "struct sk_buff **bufs;",
+    "u32 *free_ids;",
+    "bufs = rx_ring->bufs;",
+    "free_ids = rx_ring->free_ids;",
     "rx_ring->bufs = NULL;",
     "rx_ring->free_ids = NULL;",
     "rx_ring->num_ids = 0;",
     "rx_ring->num_free = 0;",
+    "kvfree(bufs);",
+    "kvfree(free_ids);",
 ):
     if token not in buffer_table_patch:
         sys.exit(f"ath11k 983 does not release/reset RX-buffer table state: {token}")
 
 teardown_match = re.search(
-    r"^@@ -520,2 \+585,7 @@ static int ath11k_dp_rxdma_buf_ring_free\n(.*?)(?=^@@ |\Z)",
+    r"^@@ -520,2 \+587,9 @@ static int ath11k_dp_rxdma_buf_ring_free\n(.*?)(?=^@@ |\Z)",
     buffer_table_patch, re.M | re.S
 )
 if not teardown_match:
     sys.exit("ath11k 983 has no isolated RX-buffer-table teardown hunk")
 teardown_hunk = teardown_match.group(1)
 for token in (
-    "+\tkvfree(rx_ring->bufs);",
-    "+\tkvfree(rx_ring->free_ids);",
+    "+\tbufs = rx_ring->bufs;",
+    "+\tfree_ids = rx_ring->free_ids;",
     "+\trx_ring->bufs = NULL;",
     "+\trx_ring->free_ids = NULL;",
     "+\trx_ring->num_ids = 0;",
     "+\trx_ring->num_free = 0;",
     "+\tspin_unlock_bh(&rx_ring->bufs_lock);",
+    "+\tkvfree(bufs);",
+    "+\tkvfree(free_ids);",
 ):
     if token not in teardown_hunk:
         sys.exit(f"ath11k 983 isolated teardown hunk is missing: {token}")
 added_teardown_lines = "\n".join(line[1:] for line in teardown_hunk.splitlines() if line.startswith("+"))
 if re.search(r"\bidr_(?:destroy|remove|find|alloc)\s*\(", added_teardown_lines) or "idr_lock" in added_teardown_lines:
     sys.exit("ath11k 983 teardown hunk must not add obsolete IDR operations/lock")
+unlock_pos = added_teardown_lines.find("spin_unlock_bh(&rx_ring->bufs_lock);")
+free_pos = added_teardown_lines.find("kvfree(bufs);")
+free_ids_pos = added_teardown_lines.find("kvfree(free_ids);")
+if min(unlock_pos, free_pos, free_ids_pos) < 0 or not (unlock_pos < free_pos < free_ids_pos):
+    sys.exit("ath11k 983 must release bufs_lock before freeing either kvmalloc-backed array")
 
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
 if release_patch.exists():
@@ -749,7 +762,7 @@ for patch in sorted(source_patches.glob("*.patch")):
         sys.exit(f"prepared ath11k patch differs from repository source: {patch.name}")
 
 rx_sources = list(Path("build_dir").glob(
-    "target-*/linux-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
+    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
 ))
 if len(rx_sources) != 1:
     sys.exit(f"expected one prepared ath11k dp_rx.c, found {len(rx_sources)}")
@@ -795,14 +808,18 @@ if not free_match:
     sys.exit("prepared ath11k dp_rx.c is missing the RX-buffer-ring teardown function")
 free_body = free_match.group(1)
 for symbol in (
+    "struct sk_buff **bufs;",
+    "u32 *free_ids;",
     "spin_lock_bh(&rx_ring->bufs_lock);",
-    "kvfree(rx_ring->bufs);",
-    "kvfree(rx_ring->free_ids);",
+    "bufs = rx_ring->bufs;",
+    "free_ids = rx_ring->free_ids;",
     "rx_ring->bufs = NULL;",
     "rx_ring->free_ids = NULL;",
     "rx_ring->num_ids = 0;",
     "rx_ring->num_free = 0;",
     "spin_unlock_bh(&rx_ring->bufs_lock);",
+    "kvfree(bufs);",
+    "kvfree(free_ids);",
     "page_frag_cache_drain(&rx_ring->frag_cache);",
     "page_pool_destroy(rx_ring->page_pool);",
 ):
@@ -811,14 +828,19 @@ for symbol in (
 if re.search(r"\bidr_(?:destroy|remove|find|alloc)\s*\(", free_body) or "idr_lock" in free_body:
     sys.exit("prepared RX teardown still contains obsolete IDR operations/lock")
 ordered_steps = [
-    free_body.index("kvfree(rx_ring->bufs);"),
-    free_body.index("kvfree(rx_ring->free_ids);"),
+    free_body.index("bufs = rx_ring->bufs;"),
+    free_body.index("free_ids = rx_ring->free_ids;"),
+    free_body.index("rx_ring->bufs = NULL;"),
+    free_body.index("rx_ring->free_ids = NULL;"),
+    free_body.index("spin_unlock_bh(&rx_ring->bufs_lock);"),
+    free_body.index("kvfree(bufs);"),
+    free_body.index("kvfree(free_ids);"),
     free_body.index("page_frag_cache_drain(&rx_ring->frag_cache);"),
     free_body.index("page_pool_destroy(rx_ring->page_pool);"),
 ]
 if ordered_steps != sorted(ordered_steps):
-    sys.exit("prepared RX teardown violates table-free -> fragment-drain -> page-pool-destroy order")
-print("Prepared RX-ring teardown verified: table arrays released, local fragment cache drained, then page pool destroyed.")
+    sys.exit("prepared RX teardown must detach under lock, free after unlock, drain fragments, then destroy page pool")
+print("Prepared RX-ring teardown verified: detach/reset under lock, kvfree after unlock, fragment drain, then page-pool destroy.")
 
 rejects = list(rx_source_path.parent.glob("*.rej"))
 if rejects:
@@ -879,7 +901,7 @@ import sys
 module_dir = "drivers/net/wireless/ath/ath11k"
 for module in ("ath11k.ko", "ath11k_pci.ko", "ath11k_ahb.ko"):
     matches = list(Path("build_dir").glob(
-        f"target-*/linux-*/backports-*/{module_dir}/{module}"
+        f"target-*/linux-*/mac80211-*/backports-*/{module_dir}/{module}"
     ))
     if len(matches) != 1 or not matches[0].is_file() or matches[0].stat().st_size == 0:
         sys.exit(f"expected one non-empty compiled {module}, found {len(matches)}")
