@@ -14,6 +14,26 @@ case "$VARIANT" in
   *) fail "Unknown VARIANT '$VARIANT' (expected standard or minimal)" ;;
 esac
 
+# Source preparation can build a substantial set of OpenWrt host tools.
+# Use available CPUs, but budget at least 3 GiB of available RAM per worker
+# so the faster preflight does not turn into an out-of-memory failure.
+requested_jobs="${PREFLIGHT_JOBS:-0}"
+[[ "$requested_jobs" =~ ^[0-9]+$ ]] || fail "PREFLIGHT_JOBS must be 0 (automatic) or a positive integer"
+cpu_jobs="$(nproc)"
+available_kb="$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)"
+[[ "$available_kb" =~ ^[0-9]+$ ]] && (( available_kb > 0 )) || fail "Unable to determine available system memory"
+memory_jobs=$((available_kb / (3 * 1024 * 1024)))
+(( memory_jobs < 1 )) && memory_jobs=1
+if (( requested_jobs == 0 )); then
+  PREFLIGHT_JOBS="$cpu_jobs"
+else
+  PREFLIGHT_JOBS="$requested_jobs"
+fi
+(( PREFLIGHT_JOBS > cpu_jobs )) && PREFLIGHT_JOBS="$cpu_jobs"
+(( PREFLIGHT_JOBS > memory_jobs )) && PREFLIGHT_JOBS="$memory_jobs"
+(( PREFLIGHT_JOBS < 1 )) && PREFLIGHT_JOBS=1
+echo "Preflight workers: $PREFLIGHT_JOBS (CPU limit: $cpu_jobs; RAM limit: $memory_jobs at 3 GiB/worker)"
+
 echo "Preflight commit: $(git rev-parse HEAD)"
 echo "Firmware package profile: $VARIANT"
 echo "Target: ${TARGET:-qualcommbe}/${SUBTARGET:-ipq95xx}"
@@ -677,7 +697,7 @@ endstep
 
 step "Prepare and apply the complete Linux kernel patch series"
 # This extracts and patches the kernel source tree but does not compile it.
-make target/linux/prepare -j1 V=s
+make target/linux/prepare -j"${PREFLIGHT_JOBS}" V=s
 python3 - <<'PY'
 from pathlib import Path
 import sys
@@ -707,7 +727,7 @@ endstep
 
 step "Apply ath11k/mac80211 patches and verify the prepared RX datapath"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
-if ! make package/kernel/mac80211/prepare -j1 V=s; then
+if ! make package/kernel/mac80211/prepare -j"${PREFLIGHT_JOBS}" V=s; then
   echo "=== ath11k patch reject files ==="
   while IFS= read -r reject; do
     echo "--- $reject"
