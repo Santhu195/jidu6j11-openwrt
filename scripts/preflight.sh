@@ -364,7 +364,7 @@ def validate_unified_patch(patch):
         j = i + 1
         while j < len(lines):
             line = lines[j]
-            if line.startswith(("@@ ", "--- a/", "diff --git ")):
+            if line.startswith(("@@ ", "--- a/", "diff --git ")) or line == "-- ":
                 break
             if line == "":
                 sys.exit(f"unprefixed blank line in unified hunk: {patch}:{j + 1}")
@@ -395,7 +395,7 @@ for patch in sorted(ath11k_dir.glob("*.patch")):
 
 page_pool_patch = (ath11k_dir /
     "982-wifi-ath11k-use-page_pool-for-the-RX-refill-ring.patch").read_text()
-if " struct page_frag_cache frag_cache;" not in page_pool_patch:
+if "\tstruct page_frag_cache frag_cache;" not in page_pool_patch:
     sys.exit("ath11k 982 no longer carries the local per-ring page-fragment cache context")
 if "ath11k_dp_rx_alloc_skb(rx_ring" not in page_pool_patch or "skb_reserve(skb" not in page_pool_patch:
     sys.exit("ath11k 982 must retain the local page-fragment allocator as the non-page-pool fallback")
@@ -405,7 +405,7 @@ if ("+" + "\t\t\tskb = dev_alloc_skb(") in refill_hunk or ("+" + "\t\t\t\tskb_pu
 
 buffer_table_patch = (ath11k_dir /
     "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch").read_text()
-if " struct page_frag_cache frag_cache;" not in buffer_table_patch:
+if "\tstruct page_frag_cache frag_cache;" not in buffer_table_patch:
     sys.exit("ath11k 983 drops the local per-ring page-fragment cache field")
 if " page_frag_cache_drain(&rx_ring->frag_cache);" not in buffer_table_patch:
     sys.exit("ath11k 983 must preserve the local page-fragment cache drain during teardown")
