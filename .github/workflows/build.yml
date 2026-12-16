@@ -80,7 +80,15 @@ jobs:
           restore-keys: |
             openwrt-dl-
 
-      - name: Run fast source, kernel and package-patch preflight
+      - name: Restore compiler cache for preflight host tools
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/ccache
+          key: ccache-${{ github.run_id }}-preflight
+          restore-keys: |
+            ccache-
+
+      - name: Run resource-aware source, kernel and package-patch preflight
         run: bash scripts/preflight.sh
 
   check:
