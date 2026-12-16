@@ -222,7 +222,7 @@ keeps that direction.
 @@ -464,8 +520,13 @@ static int ath11k_dp_rxdma_buf_ring_free
  	idr_destroy(&rx_ring->bufs_idr);
  	spin_unlock_bh(&rx_ring->idr_lock);
-
+ 
  	page_frag_cache_drain(&rx_ring->frag_cache);
  
 +	if (rx_ring->page_pool) {
