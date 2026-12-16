@@ -17,13 +17,13 @@ The PR report tests the same JioRouter AX6000 platform family (JIDU6411, 444,592
 
 The separate mac80211 `PKG_RELEASE` bump is not duplicated: existing required PR #27480 already changes it from 22 to 23.
 
-### Qualcomm PPE counter correctness — OpenWrt PR [#27543](https://github.com/openwrt/openwrt/pull/27543)
+### Qualcomm PPE TX-counter underflow and RX skb ownership
 
-Added the upstream PR patch as `0372-net-ethernet-qualcomm-ppe-fix-tx_errors-underflow.patch`. The PR calls it 0371, but this repository already uses 0371 for the EDMA Tx queue stop/wake race follow-up. The patch content is otherwise the PR-added payload unchanged.
+OpenWrt `main` now supplies `0366-net-ethernet-qualcomm-ppe-prevent-tx-error-counter-underflow.patch` (Satoshi Ikeuchi; [issue #26054](https://github.com/openwrt/openwrt/issues/26054), [PR #26055](https://github.com/openwrt/openwrt/pull/26055)). It reads the XGMAC total-frame and good-frame counters consecutively and clamps the unsigned subtraction at zero.
 
-The prepare overlay accepts an upstream copy under the original 0371 filename only when it is byte-identical, preventing duplicate application. Any content mismatch fails closed.
+That upstream patch already implements the same functional correction as the local 15-Dec candidate previously staged as `0372-net-ethernet-qualcomm-ppe-fix-tx_errors-underflow.patch`. The local duplicate has therefore been removed; only the upstream patch is applied, avoiding a second modification of `ppe_port_get_stats64()`.
 
-The upstream PR documents a live XGMAC MIB read race that can underflow the unsigned TX-error counter and reports clean compile/checkpatch results plus 500 runtime reads without spikes on an IPQ9554-class Archer BE550.
+The independent PR #24191 RX skb ownership fix remains enabled, with its filename moved from `0366` to `0367` because upstream now owns prefix `0366`. Its patch contents are unchanged. The local EDMA Tx stop/wake-race follow-up remains `0371`.
 
 ### QoSmate LuCI frontend
 
