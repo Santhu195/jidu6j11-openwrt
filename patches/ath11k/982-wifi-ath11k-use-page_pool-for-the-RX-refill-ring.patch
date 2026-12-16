@@ -54,10 +54,11 @@ keeps that direction.
  	  chipsets.
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
-@@ -72,6 +72,7 @@ struct dp_srng {
+@@ -73,7 +73,8 @@ struct dp_srng {
  
  struct dp_rxdma_ring {
  	struct dp_srng refill_buf_ring;
+ 	struct page_frag_cache frag_cache;
 +	struct page_pool *page_pool;
  	struct idr bufs_idr;
  	/* Protects bufs_idr */
@@ -74,11 +75,12 @@ keeps that direction.
  #define DP_RXDMA_BUF_COOKIE_PDEV_ID	GENMASK(20, 18)
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -8,6 +8,7 @@
+@@ -7,7 +7,8 @@
  #include <linux/ieee80211.h>
  #include <linux/kernel.h>
  #include <linux/skbuff.h>
 +#include <net/page_pool/helpers.h>
+ #include <net/sock.h>
  #include "core.h"
  #include "debug.h"
  #include "debugfs_htt_stats.h"
@@ -126,45 +128,46 @@ keeps that direction.
  /* Returns number of Rx buffers replenished */
  int ath11k_dp_rxbufs_replenish(struct ath11k_base *ab, int mac_id,
  			       struct dp_rxdma_ring *rx_ring,
-@@ -371,23 +409,32 @@ int ath11k_dp_rxbufs_replenish(struct at
+@@ -371,23 +409,31 @@ int ath11k_dp_rxbufs_replenish(struct at
  	num_remain = req_entries;
  
  	while (num_remain > 0) {
--		skb = dev_alloc_skb(DP_RX_BUFFER_SIZE +
--				    DP_RX_BUFFER_ALIGN_SIZE);
+-		skb = ath11k_dp_rx_alloc_skb(rx_ring, DP_RX_BUFFER_SIZE +
+-					     DP_RX_BUFFER_ALIGN_SIZE);
 -		if (!skb)
 -			break;
-+		if (rx_ring->page_pool) {
-+			skb = ath11k_dp_rx_pp_alloc_skb(rx_ring);
-+			if (!skb)
-+				break;
- 
+-
 -		if (!IS_ALIGNED((unsigned long)skb->data,
 -				DP_RX_BUFFER_ALIGN_SIZE)) {
--			skb_pull(skb,
--				 PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
--				 skb->data);
+-			skb_reserve(skb,
+-				    PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
+-				    skb->data);
 -		}
-+			paddr = ath11k_dp_rx_pp_dma_addr(skb);
-+		} else {
-+			skb = dev_alloc_skb(DP_RX_BUFFER_SIZE +
-+					    DP_RX_BUFFER_ALIGN_SIZE);
-+			if (!skb)
-+				break;
-+
-+			if (!IS_ALIGNED((unsigned long)skb->data,
-+					DP_RX_BUFFER_ALIGN_SIZE)) {
-+				skb_pull(skb,
-+					 PTR_ALIGN(skb->data,
-+						   DP_RX_BUFFER_ALIGN_SIZE) -
-+					 skb->data);
-+			}
- 
+-
 -		paddr = dma_map_single(ab->dev, skb->data,
 -				       skb->len + skb_tailroom(skb),
 -				       DMA_FROM_DEVICE);
 -		if (dma_mapping_error(ab->dev, paddr))
 -			goto fail_free_skb;
++		if (rx_ring->page_pool) {
++			skb = ath11k_dp_rx_pp_alloc_skb(rx_ring);
++			if (!skb)
++				break;
++
++			paddr = ath11k_dp_rx_pp_dma_addr(skb);
++		} else {
++			skb = ath11k_dp_rx_alloc_skb(rx_ring, DP_RX_BUFFER_SIZE +
++						     DP_RX_BUFFER_ALIGN_SIZE);
++			if (!skb)
++				break;
++
++			if (!IS_ALIGNED((unsigned long)skb->data,
++					DP_RX_BUFFER_ALIGN_SIZE)) {
++				skb_reserve(skb,
++					    PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
++					    skb->data);
++			}
++
 +			paddr = dma_map_single(ab->dev, skb->data,
 +					       skb->len + skb_tailroom(skb),
 +					       DMA_FROM_DEVICE);
