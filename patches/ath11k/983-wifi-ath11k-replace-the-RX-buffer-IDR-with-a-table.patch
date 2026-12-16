@@ -52,9 +52,10 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
-@@ -73,9 +73,13 @@ struct dp_srng {
+@@ -74,10 +74,14 @@ struct dp_srng {
  struct dp_rxdma_ring {
  	struct dp_srng refill_buf_ring;
+ 	struct page_frag_cache frag_cache;
  	struct page_pool *page_pool;
 -	struct idr bufs_idr;
 -	/* Protects bufs_idr */
@@ -184,7 +185,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		/* TODO: Understand where internal driver does this dma_unmap
  		 * of rxdma_buffer.
  		 */
-@@ -517,8 +582,13 @@ static int ath11k_dp_rxdma_buf_ring_free
+@@ -517,10 +582,15 @@ static int ath11k_dp_rxdma_buf_ring_free
  		dev_kfree_skb_any(skb);
  	}
  
@@ -197,6 +198,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +	rx_ring->num_ids = 0;
 +	rx_ring->num_free = 0;
 +	spin_unlock_bh(&rx_ring->bufs_lock);
++	page_frag_cache_drain(&rx_ring->frag_cache);
  
  	if (rx_ring->page_pool) {
  		page_pool_destroy(rx_ring->page_pool);
