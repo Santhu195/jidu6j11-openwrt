@@ -474,8 +474,9 @@ for token in (
 ):
     if token not in teardown_hunk:
         sys.exit(f"ath11k 983 isolated teardown hunk is missing: {token}")
-if "idr_destroy(&rx_ring->bufs_idr);" in teardown_hunk or "idr_lock" in teardown_hunk:
-    sys.exit("ath11k 983 teardown hunk must fully release the new buffer table without IDR state")
+added_teardown_lines = "\n".join(line[1:] for line in teardown_hunk.splitlines() if line.startswith("+"))
+if re.search(r"\bidr_(?:destroy|remove|find|alloc)\s*\(", added_teardown_lines) or "idr_lock" in added_teardown_lines:
+    sys.exit("ath11k 983 teardown hunk must not add obsolete IDR operations/lock")
 
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
 if release_patch.exists():
