@@ -894,6 +894,15 @@ if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
   for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
     grep -Eq "^CONFIG_PACKAGE_${module_pkg}=(m|y)$" .config || fail "cannot compile unselected ath11k module package: ${module_pkg}"
   done
+  # The package compile target traverses host-package and target-toolchain
+  # dependencies. Bootstrap them explicitly before asking OpenWrt to compile
+  # mac80211, otherwise the clean runner can miss host tools such as
+  # libdeflate-gzip even though source preparation succeeded.
+  echo "Building OpenWrt host tools required by package-specific compilation"
+  make tools/install -j1 V=s
+  [[ -x staging_dir/host/bin/libdeflate-gzip ]] || fail "OpenWrt host tools did not provide staging_dir/host/bin/libdeflate-gzip"
+  echo "Building the IPQ95xx target toolchain required by kernel-module compilation"
+  make toolchain/install -j1 V=s
   make package/kernel/mac80211/compile -j1 V=s
   python3 - <<'PY'
 from pathlib import Path
