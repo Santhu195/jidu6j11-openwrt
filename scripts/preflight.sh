@@ -945,7 +945,7 @@ for module in expected_modules:
         sys.exit(f"expected exactly one compiled {module}, found {len(matches)}")
 
     image = matches[0].read_bytes()
-    if len(image) < 64 or image[:4] != b"\\x7fELF":
+    if len(image) < 64 or image[:4] != b"\x7fELF":
         sys.exit(f"{module} is not a valid ELF object")
     if image[4] != 2 or image[5] != 1:
         sys.exit(f"{module} must be ELF64 little-endian")
@@ -953,7 +953,7 @@ for module in expected_modules:
     if machine != 183:
         sys.exit(f"{module} has ELF machine {machine}; expected AArch64 (183)")
 
-    vermagic_match = re.search(rb"vermagic=([^\\x00]+)", image)
+    vermagic_match = re.search(rb"vermagic=([^\x00]+)", image)
     if not vermagic_match:
         sys.exit(f"{module} has no embedded kernel vermagic metadata")
     vermagic = vermagic_match.group(1).decode("ascii", errors="replace")
