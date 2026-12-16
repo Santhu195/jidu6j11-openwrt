@@ -437,18 +437,18 @@ for token in (
         sys.exit(f"ath11k 983 does not release/reset RX-buffer table state: {token}")
 
 teardown_match = re.search(
-    r"^@@ [^\\n]*ath11k_dp_rxdma_buf_ring_free[^\\n]*\\n(.*?)(?=^@@ |\\Z)",
+    r"^@@ [^\n]*ath11k_dp_rxdma_buf_ring_free[^\n]*\n(.*?)(?=^@@ |\Z)",
     buffer_table_patch, re.M | re.S
 )
 if not teardown_match:
     sys.exit("ath11k 983 has no RX-buffer-ring teardown hunk")
 teardown_hunk = teardown_match.group(1)
 drain_match = re.search(
-    r"^[ +]\\s*page_frag_cache_drain\\(&rx_ring->frag_cache\\);$",
+    r"^[ +]\s*page_frag_cache_drain\(&rx_ring->frag_cache\);$",
     teardown_hunk, re.M
 )
 pool_destroy_match = re.search(
-    r"^[ +]\\s*page_pool_destroy\\(rx_ring->page_pool\\);$",
+    r"^[ +]\s*page_pool_destroy\(rx_ring->page_pool\);$",
     teardown_hunk, re.M
 )
 if not drain_match:
