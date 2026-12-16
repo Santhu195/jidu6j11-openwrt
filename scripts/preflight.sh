@@ -457,26 +457,25 @@ for token in (
         sys.exit(f"ath11k 983 does not release/reset RX-buffer table state: {token}")
 
 teardown_match = re.search(
-    r"^@@ [^\n]*ath11k_dp_rxdma_buf_ring_free[^\n]*\n(.*?)(?=^@@ [^\n]*ath11k_dp_rxdma_ring_buf_setu|\Z)",
+    r"^@@ -520,2 \+585,7 @@ static int ath11k_dp_rxdma_buf_ring_free\n(.*?)(?=^@@ |\Z)",
     buffer_table_patch, re.M | re.S
 )
 if not teardown_match:
-    sys.exit("ath11k 983 has no RX-buffer-ring teardown hunk")
+    sys.exit("ath11k 983 has no isolated RX-buffer-table teardown hunk")
 teardown_hunk = teardown_match.group(1)
-drain_match = re.search(
-    r"^[ +]\s*page_frag_cache_drain\(&rx_ring->frag_cache\);$",
-    teardown_hunk, re.M
-)
-pool_destroy_match = re.search(
-    r"^[ +]\s*page_pool_destroy\(rx_ring->page_pool\);$",
-    teardown_hunk, re.M
-)
-if not drain_match:
-    sys.exit("ath11k 983 must preserve the local page-fragment cache drain in RX-ring teardown")
-if not pool_destroy_match:
-    sys.exit("ath11k 983 must destroy the RX page pool after the local cache drain")
-if drain_match.start() >= pool_destroy_match.start():
-    sys.exit("ath11k 983 must drain the local page-fragment cache before destroying the page pool")
+for token in (
+    "+\tkvfree(rx_ring->bufs);",
+    "+\tkvfree(rx_ring->free_ids);",
+    "+\trx_ring->bufs = NULL;",
+    "+\trx_ring->free_ids = NULL;",
+    "+\trx_ring->num_ids = 0;",
+    "+\trx_ring->num_free = 0;",
+    "+\tspin_unlock_bh(&rx_ring->bufs_lock);",
+):
+    if token not in teardown_hunk:
+        sys.exit(f"ath11k 983 isolated teardown hunk is missing: {token}")
+if "idr_destroy(&rx_ring->bufs_idr);" in teardown_hunk or "idr_lock" in teardown_hunk:
+    sys.exit("ath11k 983 teardown hunk must fully release the new buffer table without IDR state")
 
 release_patch = root / "patches/openwrt/0005-mac80211-bump-release-for-ath11k-rx-cpu-port.patch"
 if release_patch.exists():
@@ -714,7 +713,7 @@ for source in sources:
         continue
     print(f"=== prepared dp_rx.c teardown context: {source} ===")
     for number in range(max(0, start - 4), min(len(lines), start + 85)):
-        print(f"{number + 1}: {lines[number]}")
+        print(f"{number + 1}: {lines[number]!r}")
 PY
   fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
 fi
@@ -755,6 +754,40 @@ for symbol in (
 ):
     if symbol not in rx_source:
         sys.exit(f"prepared ath11k RX source is missing expected hybrid allocator/table symbol: {symbol}")
+
+
+free_match = re.search(
+    r"static int ath11k_dp_rxdma_buf_ring_free\([^;]*?\n\{(.*?)\n\}",
+    rx_source, re.S
+)
+if not free_match:
+    sys.exit("prepared ath11k dp_rx.c is missing the RX-buffer-ring teardown function")
+free_body = free_match.group(1)
+for symbol in (
+    "spin_lock_bh(&rx_ring->bufs_lock);",
+    "kvfree(rx_ring->bufs);",
+    "kvfree(rx_ring->free_ids);",
+    "rx_ring->bufs = NULL;",
+    "rx_ring->free_ids = NULL;",
+    "rx_ring->num_ids = 0;",
+    "rx_ring->num_free = 0;",
+    "spin_unlock_bh(&rx_ring->bufs_lock);",
+    "page_frag_cache_drain(&rx_ring->frag_cache);",
+    "page_pool_destroy(rx_ring->page_pool);",
+):
+    if symbol not in free_body:
+        sys.exit(f"prepared RX teardown is missing lifecycle step: {symbol}")
+if re.search(r"\bidr_(?:destroy|remove|find|alloc)\s*\(", free_body) or "idr_lock" in free_body:
+    sys.exit("prepared RX teardown still contains obsolete IDR operations/lock")
+ordered_steps = [
+    free_body.index("kvfree(rx_ring->bufs);"),
+    free_body.index("kvfree(rx_ring->free_ids);"),
+    free_body.index("page_frag_cache_drain(&rx_ring->frag_cache);"),
+    free_body.index("page_pool_destroy(rx_ring->page_pool);"),
+]
+if ordered_steps != sorted(ordered_steps):
+    sys.exit("prepared RX teardown violates table-free -> fragment-drain -> page-pool-destroy order")
+print("Prepared RX-ring teardown verified: table arrays released, local fragment cache drained, then page pool destroyed.")
 
 rejects = list(rx_source_path.parent.glob("*.rej"))
 if rejects:

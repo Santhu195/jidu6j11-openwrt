@@ -185,10 +185,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		/* TODO: Understand where internal driver does this dma_unmap
  		 * of rxdma_buffer.
  		 */
-@@ -517,9 +582,14 @@ static int ath11k_dp_rxdma_buf_ring_free
- 		dev_kfree_skb_any(skb);
- 	}
- 
+@@ -520,2 +585,7 @@ static int ath11k_dp_rxdma_buf_ring_free
 -	idr_destroy(&rx_ring->bufs_idr);
 -	spin_unlock_bh(&rx_ring->idr_lock);
 +	kvfree(rx_ring->bufs);
@@ -198,10 +195,6 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +	rx_ring->num_ids = 0;
 +	rx_ring->num_free = 0;
 +	spin_unlock_bh(&rx_ring->bufs_lock);
- 	page_frag_cache_drain(&rx_ring->frag_cache);
- 
- 	if (rx_ring->page_pool) {
- 		page_pool_destroy(rx_ring->page_pool);
 @@ -578,6 +648,14 @@ static int ath11k_dp_rxdma_ring_buf_setu
  	}
  
