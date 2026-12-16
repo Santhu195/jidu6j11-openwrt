@@ -48,13 +48,14 @@ No live-router settings are modified by this branch.
 
 ## Validation gates
 
-The preflight now checks the RX-buffer table as a lifecycle, not just by
-searching for one symbol: the ring-sized table and reserved ID 0, bounded
-lookup/return, free-ID exhaustion handling, slot assignment, release/reset of
-both arrays, absence of reintroduced IDR operations, and the teardown ordering
-that drains the local page-fragment cache before page-pool destruction. The
-teardown check is scoped to the `ath11k_dp_rxdma_buf_ring_free()` hunk
-and tolerates patch context markers and tab indentation.
+The preflight validates the complete RX path across the local patches and the
+prepared backports 7.2 source. For the page-pool/buffer-table combination it
+checks ring-sized IDs, reserved ID 0, bounded lookup and return, free-ID
+exhaustion, array cleanup/reset, and the ordered teardown: buffer-table cleanup,
+local page-fragment cache drain, then page-pool destroy.
+The prepared `ath11k_skb_rxcb` check requires exactly one `sta` pointer and one
+`sta_valid` flag in the pinned struct layout; the `9918` patch places them
+together instead of assuming the `eth_native` field from a different layout.
 
 1. Run source/kernel/mac80211 patch preflight. Confirm all repository ath11k patches are copied byte-for-byte and the selected page-pool/buffer-table changes are present in prepared source.
 2. Run the opt-in compile gate (`[ath11k-compile]` commit marker or `compile_ath11k` workflow input). It compiles mac80211 and verifies `ath11k.ko`, `ath11k_pci.ko` and `ath11k_ahb.ko`; it does not build firmware images.

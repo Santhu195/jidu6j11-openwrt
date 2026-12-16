@@ -756,6 +756,21 @@ if len(rx_sources) != 1:
 rx_source_path = rx_sources[0]
 rx_source = rx_source_path.read_text()
 rx_header = (rx_source_path.parent / "dp.h").read_text()
+core_header = (rx_source_path.parent / "core.h").read_text()
+rxcb_match = re.search(r"struct ath11k_skb_rxcb\s*\{(.*?)\n\};", core_header, re.S)
+if not rxcb_match:
+    sys.exit("prepared ath11k core.h has no ath11k_skb_rxcb structure")
+rxcb_body = rxcb_match.group(1)
+for field in ("struct ieee80211_sta *sta;", "bool sta_valid;"):
+    if rxcb_body.count(field) != 1:
+        sys.exit(f"prepared ath11k_skb_rxcb must contain exactly one {field}")
+if "eth_native" in rxcb_body:
+    sys.exit("prepared ath11k_skb_rxcb unexpectedly contains eth_native; pinned backports 7.2 layout differs")
+for assignment in ("rxcb->sta = peer ? peer->sta : NULL;",
+                   "rxcb->sta_valid = true;",
+                   "rxcb->sta_valid = false;"):
+    if assignment not in rx_source:
+        sys.exit(f"prepared ath11k RX peer-cache path is missing: {assignment}")
 rx_ring = re.search(r"struct dp_rxdma_ring\s*\{(.*?)\n\};", rx_header, re.S)
 if not rx_ring:
     sys.exit("prepared ath11k dp.h has no dp_rxdma_ring definition")
