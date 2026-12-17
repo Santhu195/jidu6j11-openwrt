@@ -343,6 +343,7 @@ required_ath11k = {
     "971-wifi-ath11k-remove-skb-parameter-from-get_ring_selector.patch",
     "972-wifi-ath11k-implement-custom-wake_tx_queue-with-flow-control.patch",
     "973-wifi-ath11k-free-tx-skbs-through-ieee80211_free_txsk.patch",
+    "9731-wifi-ath11k-report-a-dropped-frame-with-its-station.patch",
     "974-wifi-ath11k-enable-airtime-queue-limits.patch",
     "975-wifi-ath11k-report-the-pending-tx-MSDU-count-in-soc_.patch",
     "976-wifi-ath11k-report-tx-airtime-and-enable-airtime-fai.patch",
@@ -390,8 +391,9 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 35 imported files comprise the RX correctness/performance chain plus
-# TX charge cleanup, flow-control, AQL/TXQ scheduling and completion batching.
+# The 36 imported files comprise the RX correctness/performance chain plus
+# TX charge cleanup, station-aware drop accounting, flow-control, AQL/TXQ
+# scheduling and completion batching.
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
@@ -403,8 +405,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 35:
-    sys.exit(f"expected exactly 35 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 36:
+    sys.exit(f"expected exactly 36 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
@@ -1026,8 +1028,12 @@ for token, source in (
     ("wake_tx_lock", dp_header),
     ("ath11k_dp_tx_idr_has_room", dp_tx_source),
     ("ath11k_dp_tx_free_pending", dp_tx_source),
+    ("ath11k_dp_tx_drop", dp_tx_source),
+    ("ath11k_dp_tx_drop_queued", dp_tx_source),
     ("ath11k_dp_tx_free_pending(ab)", core_source),
     ("ieee80211_free_txskb", dp_tx_source),
+    ("sta_addr", dp_tx_source),
+    ("ATH11K_SKB_STA", core_header),
     ("ATH11K_DP_TX_COMPL_CHUNK", dp_tx_source),
     ("struct ath11k_dp_tx_compl", dp_tx_source),
 ):

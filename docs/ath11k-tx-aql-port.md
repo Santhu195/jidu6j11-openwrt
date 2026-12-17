@@ -1,6 +1,6 @@
 # ath11k TX flow control, AQL and TXQ scheduler port
 
-Status: isolated experimental port staged; source preflight and QCN95xx module compilation have not yet run.
+Status: isolated experimental port staged; the first preflight exposed a missing 9731 dependency for 978. The dependency is now included; the corrected preflight is pending.
 Branch: `experiment/ath11k-tx-aql-scheduler`
 Base: `experiment/ath11k-cpu-qcn9074-compile-check` at `91b267c33bdc9d9a347b26f6e9bcca93c16da71c`
 Upstream source: [OpenWrt PR #26075](https://github.com/openwrt/openwrt/pull/26075), head `a7552e07ab1cf03aa27b61510191a485e547a884`.
@@ -13,6 +13,7 @@ Included ath11k patches:
 
 - `970`–`972`: ring-selector callback prerequisite and custom `wake_tx_queue` with hardware-ring flow control. The WCN6750 queue-mapping behavior in 970 is hardware-specific; it is retained as the prerequisite to the shared callback-signature change in 971 and does not alter IPQ95xx ring selection.
 - `973`: return in-flight frames to mac80211 during errors and firmware recovery, releasing their TX status and AQL airtime charges.
+- `9731`: station-aware drop/report helpers used by 978, so airtime charges are returned when frames are dropped or TX completion paths cannot resolve the firmware peer. Ethernet encapsulation offload is still disabled.
 - `974`: enable mac80211 Airtime Queue Limits (AQL) for ath11k.
 - `975`: expose pending TX MSDU counts in `soc_dp_stats`.
 - `976` and `979`: report TX/RX airtime and enable mac80211 airtime fairness accounting.
@@ -28,7 +29,6 @@ Included mac80211 subsystem prerequisites (renumbered locally as `9000`–`9005`
 
 - `519` AQL charge/refund audit counters: excluded to avoid always-on atomic accounting in the packet path. Existing AQL pending-airtime and ath11k pending-MSDU diagnostics remain available.
 - `9902`/TSO, Ethernet encapsulation, GRO/TCP aggregation and frame-list offload: outside the latency-focused queue-control scope.
-- `9731` station-aware accounting for Ethernet-encapsulated frames, which is only needed with the excluded encapsulation-offload path.
 - `985` TCL-ring batching and `986` BH-work TXQ wake batching: follow-up scheduler/throughput optimizations deferred until the first queue-control port is validated.
 - PPE/EDMA flow aggregation, AHB-specific IRQ spreading, bare-buffer conversion and ath12k-only changes.
 
