@@ -1065,9 +1065,10 @@ if len(mac80211_sources) != 1:
     sys.exit(f"expected one prepared mac80211 tx.c, found {len(mac80211_sources)}")
 mac80211_dir = mac80211_sources[0].parent
 mac_tx = mac80211_sources[0].read_text()
+mac_sta = (mac80211_dir / "sta_info.c").read_text()
 mac_airtime = (mac80211_dir / "airtime.c").read_text()
 for token, source in (
-    ("ieee80211_sta_set_aql_limits", mac_tx),
+    ("ieee80211_sta_set_aql_limits", mac_sta),
     ("mul_u32_u32", mac_airtime),
     ("band = NUM_NL80211_BANDS", mac_airtime),
 ):
