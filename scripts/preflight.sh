@@ -1026,6 +1026,8 @@ for token, source in (
     ("txq_lock[IEEE80211_NUM_ACS]", core_header),
     ("wake_tx_lock", dp_header),
     ("ath11k_dp_tx_idr_has_room", dp_tx_source),
+    ("atomic_inc(&tx_ring->num_txbuf)", dp_tx_source),
+    ("atomic_dec(&tx_ring->num_txbuf)", dp_tx_source),
     ("ath11k_dp_tx_free_pending", dp_tx_source),
     ("ath11k_dp_tx_drop", dp_tx_source),
     ("ath11k_dp_tx_drop_queued", dp_tx_source),

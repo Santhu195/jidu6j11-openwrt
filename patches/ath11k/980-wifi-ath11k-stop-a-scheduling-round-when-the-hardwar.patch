@@ -113,15 +113,10 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  int ath11k_dp_tx(struct ath11k *ar, struct ath11k_vif *arvif,
  		 struct ath11k_sta *arsta, struct sk_buff *skb)
  {
-@@ -123,6 +152,8 @@ tcl_ring_sel:
- 	spin_lock_bh(&tx_ring->tx_idr_lock);
- 	ret = idr_alloc(&tx_ring->txbuf_idr, skb, 0,
+@@ -125,1 +154,3 @@ tcl_ring_sel:
  			DP_TX_IDR_SIZE - 1, GFP_ATOMIC);
 +	if (likely(ret >= 0))
 +		atomic_inc(&tx_ring->num_txbuf);
- 	spin_unlock_bh(&tx_ring->tx_idr_lock);
- 
- 	if (unlikely(ret < 0)) {
 @@ -274,8 +305,8 @@ fail_unmap_dma:
  
  fail_remove_idr:
