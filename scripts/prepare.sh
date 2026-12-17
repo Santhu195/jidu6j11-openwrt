@@ -225,6 +225,36 @@ echo "::group::Copy kernel/device overlays (collision-safe)"
 copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
 
+# Fail on Qualcomm kernel patch-series collisions immediately after overlays are staged,
+# before feed installation and Kconfig generation. This prevents expensive preflight work
+# when an upstream refresh reuses a local numeric patch prefix.
+echo "::group::Validate resolved Qualcomm kernel patch numbering (early)"
+python3 - <<'PY'
+from pathlib import Path
+import re
+import sys
+
+directory = Path("target/linux/qualcommbe/patches-6.18")
+if not directory.is_dir():
+    sys.exit(f"Qualcomm kernel patch directory missing: {directory}")
+seen = {}
+for patch in sorted(directory.glob("*.patch")):
+    match = re.match(r"^(\\d{4})-", patch.name)
+    if not match:
+        continue
+    prefix = match.group(1)
+    previous = seen.get(prefix)
+    if previous:
+        sys.exit(
+            f"Qualcomm kernel patch-series collision before config generation: "
+            f"{prefix}: {previous} and {patch.name}; renumber the local patch "
+            "after checking upstream ordering"
+        )
+    seen[prefix] = patch.name
+print(f"Qualcomm kernel patch numbering OK: {len(seen)} unique numeric prefixes.")
+PY
+echo "::endgroup::"
+
 # Linux stable v6.18.68 already contains both TCP fraglist fixes:
 # 654-01 (TCP head COW) and 654-02 (shared TCP/UDP fraglist eligibility).
 # PR #27039 carries the original 6.18 backports; omit both only when the
