@@ -160,10 +160,10 @@ echo "::group::Copy kernel/device overlays (collision-safe)"
 copy_overlay_tree "$ROOT/tree" . "tree"
 echo "::endgroup::"
 
-# Linux stable v6.18.68 already contains Willem de Bruijn's TCP fraglist
-# skb_cow_head fix (commit 3f137feaad8e). PR #27039 still carries the
-# 6.18 backport 654-01, which now conflicts because its code is upstream.
-# Drop only that exact backport on 6.18.68+; retain it for older 6.18 kernels.
+# Linux stable v6.18.68 already contains both TCP fraglist fixes:
+# 654-01 (TCP head COW) and 654-02 (shared TCP/UDP fraglist eligibility).
+# PR #27039 carries the original 6.18 backports; omit both only when the
+# active 6.18 stable sublevel already includes them.
 kernel_details="target/linux/generic/kernel-6.18"
 [[ -s "$kernel_details" ]] || {
   echo "::error::Kernel version details file is missing: $kernel_details"
@@ -175,23 +175,26 @@ if [[ ! "$kernel_sublevel" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 if (( kernel_sublevel >= 68 )); then
-  tcp_gso_backport="target/linux/generic/backport-6.18/654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch"
-  if [[ -f "$tcp_gso_backport" ]]; then
-    grep -Fq 'Subject: [PATCH] net: gso: cow head on tcp fraglist fallback to skb_segment' "$tcp_gso_backport" || {
-      echo "::error::Refusing to remove an unexpected 654-01 TCP GSO patch"
+  tcp_gso_backports=(
+    "target/linux/generic/backport-6.18/654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch|Subject: [PATCH] net: gso: cow head on tcp fraglist fallback to skb_segment|skb_cow_head(skb, 0)"
+    "target/linux/generic/backport-6.18/654-02-v7.4-net-gso-fall-back-to-skb_segment-when-fraglist-cannot-satisfy-checksum.patch|Subject: [PATCH] net: gso: fall back to skb_segment when fraglist cannot|can_checksum_protocol(features, proto)"
+  )
+  for entry in "\${tcp_gso_backports[@]}"; do
+    IFS='|' read -r patch expected_subject expected_symbol <<< "$entry"
+    [[ -f "$patch" ]] || continue
+    grep -Fq "$expected_subject" "$patch" || {
+      echo "::error::Refusing to remove an unexpected TCP GSO backport: $patch"
       exit 1
     }
-    grep -Fq 'skb_cow_head(skb, 0)' "$tcp_gso_backport" || {
-      echo "::error::654-01 does not contain the expected TCP fraglist skb_cow_head fix"
+    grep -Fq "$expected_symbol" "$patch" || {
+      echo "::error::TCP GSO backport lacks its expected implementation: $patch"
       exit 1
     }
-    rm -- "$tcp_gso_backport"
-    echo "Skipped duplicate 654-01: Linux 6.18.$kernel_sublevel already includes the upstream TCP fraglist skb_cow_head fix."
-  else
-    echo "No 654-01 TCP GSO backport present; kernel stable version is 6.18.$kernel_sublevel."
-  fi
+    rm -- "$patch"
+    echo "Skipped duplicate upstream TCP GSO backport on Linux 6.18.$kernel_sublevel: $(basename "$patch")"
+  done
 else
-  echo "Keeping 654-01 TCP GSO backport for Linux 6.18.$kernel_sublevel."
+  echo "Keeping TCP GSO backports 654-01/654-02 for Linux 6.18.$kernel_sublevel."
 fi
 
 # Apply the single CAKE_MQ profile selected for this JIDU6611 integration image.
