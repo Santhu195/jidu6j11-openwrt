@@ -645,7 +645,7 @@ print("QoSmate 495/390 and all four CS4 rules validated.")
 print("EDMA/ath11k/package changes and queue-steering ownership staged.")
 print("Exact live-router Tailscale IPv6 files are required before firmware build.")
 print("Local patches have mail headers and LF line endings.")
-print("Qualcomm EDMA/PPE patch inventory and single CAKE-MQ 707 profile look consistent.")
+print("Upstream PPE RX ownership fix, local EDMA TX race follow-up, and single CAKE-MQ 707 profile verified.")
 PY
 endstep
 
