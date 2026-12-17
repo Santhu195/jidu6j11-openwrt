@@ -34,8 +34,6 @@ fi
 (( compile_jobs > memory_compile_jobs )) && compile_jobs="$memory_compile_jobs"
 (( compile_jobs < 1 )) && compile_jobs=1
 echo "Ath11k compile workers: $compile_jobs (CPU limit: $cpu_compile_jobs; RAM limit: $memory_compile_jobs at 3 GiB/worker)"
-  [[ "$compile_jobs" =~ ^[0-9]+$ ]] && (( compile_jobs > 0 )) || fail "Invalid compile worker count: $compile_jobs"
-  echo "Ath11k compile workers: $compile_jobs"
   echo "Building OpenWrt host tools required by package-specific compilation"
   make tools/install -j"$compile_jobs" V=s
   [[ -x staging_dir/host/bin/libdeflate-gzip ]] || fail "OpenWrt host tools did not provide staging_dir/host/bin/libdeflate-gzip"
