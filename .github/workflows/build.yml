@@ -426,9 +426,9 @@ jobs:
         # Keep non-default branch builds in their own release channel. In particular,
         # an experiment build must never replace the default branch's daily snapshot.
         branch_suffix=""
-        if [[ "${GITHUB_REF_NAME}" != "integrate/new-gaming-changes" ]]; then
-          branch_slug="${GITHUB_REF_NAME//\\//-}"
-          branch_suffix="-${branch_slug}"
+        if [[ "$GITHUB_REF_NAME" != "integrate/new-gaming-changes" ]]; then
+          branch_slug="$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')"
+          branch_suffix="-$branch_slug"
         fi
         tag="snapshot-$(date -u +%Y%m%d)-$CAKE_MQ_STAGE$variant_suffix$branch_suffix"
         gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
@@ -440,14 +440,13 @@ jobs:
         # Retention is scoped to the channel that produced this release.
         release_tags="$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^snapshot-' || true)"
         if [[ -n "$branch_suffix" ]]; then
-          release_tags="$(printf '%s\\n' "$release_tags" | while IFS= read -r candidate; do
-            [[ "$candidate" == *"$branch_suffix" ]] && printf '%s\\n' "$candidate"
+          release_tags="$(printf '%s\n' "$release_tags" | while IFS= read -r candidate; do
+            [[ "$candidate" == *"$branch_suffix" ]] && printf '%s\n' "$candidate"
           done)"
         else
-          release_tags="$(printf '%s\\n' "$release_tags" | grep -E '^snapshot-[0-9]{8}-cake-707(-minimal)?
- || true)"
+          release_tags="$(printf '%s\n' "$release_tags" | grep -E '^snapshot-[0-9]{8}-cake-707(-minimal)?$' || true)"
         fi
         if [[ -n "$release_tags" ]]; then
-          printf '%s\\n' "$release_tags" | sort -r | tail -n +"$((KEEP_RELEASES + 1))" \
+          printf '%s\n' "$release_tags" | sort -r | tail -n +"$((KEEP_RELEASES + 1))" \
             | xargs -r -I{} gh release delete {} --yes --cleanup-tag
         fi
