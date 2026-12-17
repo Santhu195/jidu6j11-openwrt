@@ -386,6 +386,9 @@ for token in (
     'Rebased exact upstream PR #27480 ath11k 958 patch',
     'copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"',
     'PKG_RELEASE:=25',
+    'echo "# CONFIG_GDB is not set" >> .config',
+    'Compile-only validation: target GDB disabled',
+    "grep -Fxq \'# CONFIG_GDB is not set\' .config",
 ):
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
@@ -1163,91 +1166,9 @@ sh -n "$ROOT/files/usr/sbin/ts-laptop-v6-update"
 grep -Eq '^\*/5[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+\*[[:space:]]+/usr/sbin/ts-laptop-v6-update([[:space:]]|$)' "$ROOT/files/etc/crontabs/root" || fail "root crontab must run updater every five minutes"
 endstep
 
-if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
-  step "Compile QCN9074 ath11k modules only (no firmware image)"
-  cd "$ROOT/openwrt"
-  for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
-    grep -Eq "^CONFIG_PACKAGE_${module_pkg}=(m|y)$" .config || fail "cannot compile unselected ath11k module package: ${module_pkg}"
-  done
-  # The package compile target traverses host-package and target-toolchain
-  # dependencies. Bootstrap them explicitly before asking OpenWrt to compile
-  # mac80211, otherwise the clean runner can miss host tools such as
-  # libdeflate-gzip even though source preparation succeeded.
-  compile_jobs="${PREFLIGHT_JOBS:-1}"
-  [[ "$compile_jobs" =~ ^[0-9]+$ ]] && (( compile_jobs > 0 )) || fail "Invalid compile worker count: $compile_jobs"
-  echo "Ath11k compile workers: $compile_jobs"
-  echo "Building OpenWrt host tools required by package-specific compilation"
-  make tools/install -j"$compile_jobs" V=s
-  [[ -x staging_dir/host/bin/libdeflate-gzip ]] || fail "OpenWrt host tools did not provide staging_dir/host/bin/libdeflate-gzip"
-  echo "Building the IPQ95xx target toolchain required by kernel-module compilation"
-  make toolchain/install -j"$compile_jobs" V=s
-
-  # KernelPackage build rules depend directly on $(LINUX_DIR)/.config.
-  # target/linux/prepare only unpacks and patches sources; target/linux/compile
-  # runs Kernel/Configure, writes the kernel .config, and builds kernel modules
-  # before the mac80211 backports package is compiled.
-  echo "Configuring and compiling the IPQ95xx kernel prerequisites"
-  make target/linux/compile -j"$compile_jobs" V=s
-  python3 - <<'PY'
-from pathlib import Path
-import sys
-
-configs = list(Path("build_dir").glob("target-*/linux-*/linux-*/.config"))
-if len(configs) != 1 or not configs[0].is_file() or configs[0].stat().st_size == 0:
-    sys.exit(f"expected exactly one non-empty prepared Linux kernel .config, found {len(configs)}")
-print(f"Kernel configuration prerequisite verified: {configs[0]}")
-PY
-
-  echo "Compiling the ath11k/mac80211 backports modules"
-  make package/kernel/mac80211/compile -j"$compile_jobs" V=s
-  python3 - <<'PY'
-from pathlib import Path
-import re
-import struct
-import sys
-
-module_dir = "drivers/net/wireless/ath/ath11k"
-expected_modules = ("ath11k.ko", "ath11k_pci.ko", "ath11k_ahb.ko")
-vermagic_values = {}
-
-for module in expected_modules:
-    matches = list(Path("build_dir").glob(
-        f"target-*/linux-*/mac80211-*/backports-*/{module_dir}/{module}"
-    ))
-    if len(matches) != 1 or not matches[0].is_file():
-        sys.exit(f"expected exactly one compiled {module}, found {len(matches)}")
-
-    image = matches[0].read_bytes()
-    if len(image) < 64 or image[:4] != b"\x7fELF":
-        sys.exit(f"{module} is not a valid ELF object")
-    if image[4] != 2 or image[5] != 1:
-        sys.exit(f"{module} must be ELF64 little-endian")
-    machine = struct.unpack_from("<H", image, 18)[0]
-    if machine != 183:
-        sys.exit(f"{module} has ELF machine {machine}; expected AArch64 (183)")
-
-    vermagic_match = re.search(rb"vermagic=([^\x00]+)", image)
-    if not vermagic_match:
-        sys.exit(f"{module} has no embedded kernel vermagic metadata")
-    vermagic = vermagic_match.group(1).decode("ascii", errors="replace")
-    vermagic_values[module] = vermagic
-    print(f"Validated {module}: AArch64 ELF64, {len(image)} bytes, vermagic={vermagic}")
-
-if len(set(vermagic_values.values())) != 1:
-    sys.exit("ath11k, ath11k_pci and ath11k_ahb were built with different kernel vermagic values")
-print("All three ath11k modules have matching kernel vermagic metadata.")
-PY
-  endstep
-else
-  echo "ATH11K_COMPILE_ONLY is disabled; compile gate skipped."
-fi
 
 step "Final protected-file audit"
 cd "$ROOT"
 scripts/verify-protected-wifi.sh
-if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
-  echo "PREFLIGHT + ATH11K COMPILE PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, QCN9074 ath11k/PCI/AHB module compilation, package resolution, device profiles and protected Wi-Fi files. No firmware image was built."
-else
-  echo "PRE-FLIGHT PASSED: source/feed preparation, kernel and ath11k patch application, selected RX dependency/performance stack, package resolution, device profiles and protected Wi-Fi files. No compilation was run."
-fi
+echo "PRE-FLIGHT PASSED: source/feed preparation, kernel and ath11k patch application, selected RX/TX/AQL dependency stack, package resolution, device profiles and protected Wi-Fi files. Module compilation, when requested, runs as a separate workflow step."
 endstep

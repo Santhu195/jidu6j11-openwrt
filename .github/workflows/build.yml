@@ -98,8 +98,12 @@ jobs:
           restore-keys: |
             openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v1-
 
-      - name: Run resource-aware source, kernel and package-patch preflight
+      - name: Run fast source, kernel and package-patch preflight
         run: bash scripts/preflight.sh
+
+      - name: Compile QCN9074 ath11k modules (no firmware image)
+        if: env.ATH11K_COMPILE_ONLY == 'true'
+        run: bash scripts/compile-ath11k-modules.sh
 
       - name: Save OpenWrt download cache after preflight
         if: always()

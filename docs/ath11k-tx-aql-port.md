@@ -46,6 +46,12 @@ This branch does not intentionally change CAKE-MQ / PR #27039, QoSmate live rate
 
 Keep software and hardware flow offload disabled during validation so packets continue through the intended CAKE path.
 
+## CI stages and runtime
+
+The workflow separates the fast source/patch preflight from module compilation. Ordinary pushes run only source preparation, Linux/mac80211 patch application, source-symbol checks, package/profile checks and the protected-file audit. A commit with `[ath11k-compile]` runs the same preflight first, then invokes `scripts/compile-ath11k-modules.sh` as a separate Actions step so its duration and failure are visible independently.
+
+For compile-only validation, `scripts/prepare.sh` explicitly disables the optional target GDB build (`CONFIG_GDB=n`) before `make defconfig`. GDB is not required to compile the kernel or ath11k modules. This override is conditional on `ATH11K_COMPILE_ONLY=true`; normal firmware builds retain the OpenWrt default. The dedicated compile script calculates worker count from available CPU and RAM (3 GiB per worker), then builds host prerequisites, the IPQ95xx toolchain, the kernel prerequisites and mac80211/ath11k modules. It verifies the three AArch64 ELF modules and matching vermagic; it does not create firmware images.
+
 ## Validation gates
 
 1. Run source/patch preflight, including ath11k and subsystem patch inventories, unified-hunk checks, prepared-source symbol checks and byte-for-byte overlay verification.
