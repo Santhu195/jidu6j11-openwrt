@@ -179,6 +179,7 @@ ath11k_dir = root / "patches/ath11k"
 expected_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
     "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
+    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
 }
 present_ath11k = {p.name for p in ath11k_dir.glob("*.patch")}
@@ -332,6 +333,7 @@ required_ath11k = {
     "969756-wifi-ath11k-set-up-the-monitor-reap-timer-on-every-target.patch",
     "982-wifi-ath11k-use-page_pool-for-the-RX-refill-ring.patch",
     "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch",
+    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
     "9908-wifi-ath11k-set-the-skb-hash-of-a-received-frame-from-the-hardware.patch",
     "9916-wifi-ath11k-sync-a-cached-ring-s-new-entries-once-per-head-read.patch",
     "9917-wifi-ath11k-prefetch-the-buffers-of-the-REO-entries-ahead.patch",
@@ -343,9 +345,9 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
-# The 19 selected files are the imported RX-fix dependency chain plus the
-# first RX CPU/performance tranche. Keep the six existing router patches
-# separate and validate the imported mbox payloads before contacting upstream.
+# The 19 imported files are the RX-fix dependency chain plus the first RX
+# CPU/performance tranche. Local compatibility patches remain separate and
+# are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
     "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
@@ -353,6 +355,7 @@ local_ath11k = {
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
 if len(imported_ath11k) != 19:
@@ -522,6 +525,23 @@ if "-\tif (ar->ab->hw_params.rxdma1_enable) {" not in lazy_monitor_patch:
     sys.exit("ath11k 958 must remove eager RXDMA monitor-buffer setup from pdev initialization")
 if "ath11k_dp_rxdma_mon_buf_ring_setup" not in lazy_monitor_patch:
     sys.exit("ath11k 958 lazy monitor-ring setup entry point is missing")
+
+table_monitor_patch = (ath11k_dir /
+    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch").read_text()
+for token in (
+    "-\tspin_lock_bh(&rx_ring->idr_lock);",
+    "-\tempty = idr_is_empty(&rx_ring->bufs_idr);",
+    "+\tspin_lock_bh(&rx_ring->bufs_lock);",
+    "+\tempty = !rx_ring->bufs || !rx_ring->num_ids ||",
+    "+\t\trx_ring->num_free == rx_ring->num_ids - 1;",
+):
+    if table_monitor_patch.count(token) != 2:
+        sys.exit("ath11k 984 must rebase both lazy-monitor emptiness checks onto the RX-buffer table: " + token)
+added_table_monitor_lines = "\n".join(
+    line[1:] for line in table_monitor_patch.splitlines() if line.startswith("+")
+)
+if "idr_lock" in added_table_monitor_lines or "idr_is_empty(" in added_table_monitor_lines:
+    sys.exit("ath11k 984 reintroduces IDR fields removed by the RX-buffer table conversion")
 
 rc_local = (root / "files/etc/rc.local").read_text()
 if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
@@ -874,6 +894,22 @@ for assignment in ("rxcb->sta = peer ? peer->sta : NULL;",
 rx_ring = re.search(r"struct dp_rxdma_ring\s*\{(.*?)\n\};", rx_header, re.S)
 if not rx_ring:
     sys.exit("prepared ath11k dp.h has no dp_rxdma_ring definition")
+monitor_setup_match = re.search(
+    r"int ath11k_dp_rxdma_mon_buf_ring_setup\([^)]*\)\s*\{(.*?)\n\}",
+    rx_source, re.S
+)
+if not monitor_setup_match:
+    sys.exit("prepared ath11k source is missing the lazy RXDMA monitor-ring setup helper")
+monitor_setup_body = monitor_setup_match.group(1)
+for token in (
+    "spin_lock_bh(&rx_ring->bufs_lock);",
+    "!rx_ring->bufs || !rx_ring->num_ids ||",
+    "rx_ring->num_free == rx_ring->num_ids - 1;",
+):
+    if monitor_setup_body.count(token) != 2:
+        sys.exit("prepared lazy monitor setup is not fully rebased onto the RX-buffer table: " + token)
+if "idr_lock" in monitor_setup_body or "idr_is_empty(" in monitor_setup_body:
+    sys.exit("prepared lazy monitor setup still references removed IDR state")
 for field in ("struct page_frag_cache frag_cache;", "struct page_pool *page_pool;"):
     if field not in rx_ring.group(1):
         sys.exit(f"prepared dp_rxdma_ring is missing preserved RX allocator field: {field}")
