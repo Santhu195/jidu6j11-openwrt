@@ -893,7 +893,7 @@ tx_sources = list(Path("build_dir").glob(
 for source in tx_sources:
     lines = source.read_text().splitlines()
     start = next((i for i, line in enumerate(lines)
-                  if "void ath11k_dp_tx_completion_handler" in line), None)
+                  if "ath11k_dp_tx_completion_handler" in line), None)
     if start is None:
         continue
     print(f"=== prepared dp_tx.c completion handler context: {source} ===")
