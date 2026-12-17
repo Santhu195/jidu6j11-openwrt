@@ -361,6 +361,23 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
+# Patch 980 changes the TX-IDR admission helper to use the selected ring profile.
+# Patch 981 must carry that exact prototype as context when it changes the TX
+# completion handler to a budgeted, integer-returning API. Catch stale series
+# context here, before cloning/preparing the full OpenWrt tree.
+ring_profile_patch = (ath11k_dir / "980-wifi-ath11k-stop-a-scheduling-round-when-the-hardwar.patch").read_text()
+completion_budget_patch = (ath11k_dir / "981-wifi-ath11k-budget-the-tx-completion-handler.patch").read_text()
+profile_prototype = (
+    "bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,\\n"
+    "+\\t\\t\\t\\t       struct dp_tx_ring *tx_ring);"
+)
+if profile_prototype not in ring_profile_patch:
+    sys.exit("ath11k patch 980 does not define the profile-aware TX-IDR helper prototype")
+if profile_prototype.replace("+", " ", 1) not in completion_budget_patch:
+    sys.exit("ath11k patch 981 has stale dp_tx.h context; expected the profile-aware TX-IDR helper prototype")
+if "bool ath11k_dp_tx_idr_has_room(struct dp_tx_ring *tx_ring);" in completion_budget_patch:
+    sys.exit("ath11k patch 981 still expects the obsolete one-argument TX-IDR helper")
+
 subsys_dir = root / "patches/subsys"
 required_subsys = {
     "9000-wifi-mac80211-keep-the-16-MB-TXQ-memory-limit-for-HE-radios.patch",
