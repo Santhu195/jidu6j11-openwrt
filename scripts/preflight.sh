@@ -373,7 +373,7 @@ profile_prototype = (
 )
 if profile_prototype not in ring_profile_patch:
     sys.exit("ath11k patch 980 does not define the profile-aware TX-IDR helper prototype")
-profile_context = profile_prototype.replace("\n+", "\n ")
+profile_context = profile_prototype.replace("+", " ", 1).replace("\n+", "\n ", 1)
 if profile_context not in completion_budget_patch:
     sys.exit("ath11k patch 981 has stale dp_tx.h context; expected the profile-aware TX-IDR helper prototype")
 if "bool ath11k_dp_tx_idr_has_room(struct dp_tx_ring *tx_ring);" in completion_budget_patch:
