@@ -11,12 +11,12 @@ all fields and behavior unchanged while reducing the structure to
 40 bytes on the target architecture.
 
 ---
- drivers/net/wireless/ath/ath11k/core.h | 14 +++++++-------
- 1 file changed, 7 insertions(+), 7 deletions(-)
+ drivers/net/wireless/ath/ath11k/core.h | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
 
 --- a/drivers/net/wireless/ath/ath11k/core.h
 +++ b/drivers/net/wireless/ath/ath11k/core.h
-@@ -130,20 +130,20 @@ struct ath11k_skb_rxcb {
+@@ -130,19 +130,19 @@ struct ath11k_skb_rxcb {
  	dma_addr_t paddr;
 +	struct hal_rx_desc *rx_desc;
 +	/* Station captured by ath11k_dp_rx_h_mpdu() for this frame. */
