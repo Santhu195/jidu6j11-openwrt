@@ -75,7 +75,7 @@ for n in $EXTRA_PRS; do
       exit 1
     fi
 
-    for path in "\${conflicts[@]}"; do
+    for path in "${conflicts[@]}"; do
       case "$path" in
         target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
           ;;
