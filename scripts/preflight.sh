@@ -716,12 +716,23 @@ if not version_suffix.startswith(".") or not version_suffix[1:].isdigit():
 sublevel = int(version_suffix[1:])
 
 if sublevel >= 68:
-    redundant_patch = Path(
-        "target/linux/generic/backport-6.18/"
-        "654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch"
+    redundant_patches = (
+        Path("target/linux/generic/backport-6.18/654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch"),
+        Path("target/linux/generic/backport-6.18/654-02-v7.4-net-gso-fall-back-to-skb_segment-when-fraglist-cannot-satisfy-checksum.patch"),
     )
-    if redundant_patch.exists():
-        sys.exit("duplicate 654-01 TCP fraglist backport remains in the prepared kernel patch tree")
+    remaining = [str(path) for path in redundant_patches if path.exists()]
+    if remaining:
+        sys.exit("redundant TCP GSO backports remain in the prepared kernel tree: " + ", ".join(remaining))
+
+    headers = list(Path("build_dir").glob(
+        "target-*/linux-*/linux-*/include/net/gso.h"
+    ))
+    if len(headers) != 1:
+        sys.exit(f"expected one prepared include/net/gso.h, found {len(headers)}")
+    header = headers[0].read_text()
+    for symbol in ("skb_gso_fraglist_ok(", "can_checksum_protocol(features, proto)"):
+        if symbol not in header:
+            sys.exit(f"Linux 6.18.{sublevel} include/net/gso.h is missing upstream helper token: {symbol}")
 
     checks = {
         "net/ipv4/tcp_offload.c": "tcp4_gso_segment",
@@ -742,10 +753,18 @@ if sublevel >= 68:
         for symbol in ("skb_gso_fraglist_ok(", "skb_cow_head(skb, 0)"):
             if symbol not in body:
                 sys.exit(f"kernel 6.18.{sublevel} is missing {symbol} in {function}()")
-        print(f"Linux 6.18.{sublevel}: upstream TCP fraglist fix verified in {relative}")
+        print(f"Linux 6.18.{sublevel}: upstream TCP fraglist implementation verified in {relative}")
+
+    udp_sources = list(Path("build_dir").glob(
+        "target-*/linux-*/linux-*/net/ipv4/udp_offload.c"
+    ))
+    if len(udp_sources) != 1 or "skb_gso_fraglist_ok(" not in udp_sources[0].read_text():
+        sys.exit("Linux 6.18 stable UDP GSO path is missing skb_gso_fraglist_ok()")
+    print(f"Linux 6.18.{sublevel}: upstream shared fraglist eligibility helper verified in UDP GSO.")
 else:
-    print(f"Linux 6.18.{sublevel}: 654-01 backport remains required and was not skipped.")
-PYpython3 - <<'PY'
+    print(f"Linux 6.18.{sublevel}: TCP GSO backports 654-01/654-02 remain required and were not skipped.")
+PY
+python3 - <<'PY'
 from pathlib import Path
 import sys
 
