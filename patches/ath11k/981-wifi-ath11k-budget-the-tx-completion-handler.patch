@@ -64,7 +64,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	u32 msdu_id;
  	u8 mac_id, i;
 @@ -886,1 +888,3 @@ void ath11k_dp_tx_completion_handler(str
--	while (ATH11K_TX_COMPL_NEXT(tx_ring->tx_status_tail) != tx_ring->tx_status_head) {
+-	while (ATH11K_TX_COMPL_NEXT(ab, tx_ring->tx_status_tail) != tx_ring->tx_status_head) {
 +	while (done < budget &&
 +	       ATH11K_TX_COMPL_NEXT(tx_ring->tx_status_tail) !=
 +	       tx_ring->tx_status_head) {
