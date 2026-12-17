@@ -476,11 +476,13 @@ CONFIG_CCACHE=y
 CONFIG_VERSION_DIST="OpenWrt (unofficial)"
 EOF
 
-# Target GDB is enabled by default for an in-tree toolchain. It is not needed
-# to compile the Linux kernel or ath11k modules, so omit it only from the
-# explicit compile-only validation configuration. Firmware builds retain the
-# OpenWrt default.
+# OpenWrt exposes the GDB setting only when TOOLCHAINOPTS is enabled.
+# Otherwise GDB is a hidden symbol whose default is y for an in-tree toolchain,
+# so defconfig discards a bare "# CONFIG_GDB is not set". Expose the options
+# menu only for the compile-only validation path, then disable GDB explicitly.
+# The normal firmware configuration keeps OpenWrt's untouched defaults.
 if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+  echo "CONFIG_TOOLCHAINOPTS=y" >> .config
   echo "# CONFIG_GDB is not set" >> .config
   echo "Compile-only validation: target GDB disabled (not required for modules)."
 fi
@@ -488,6 +490,10 @@ fi
 make defconfig
 
 if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+  grep -Fxq 'CONFIG_TOOLCHAINOPTS=y' .config || {
+    echo "::error::Compile-only validation did not retain TOOLCHAINOPTS"
+    exit 1
+  }
   grep -Fxq '# CONFIG_GDB is not set' .config || {
     echo "::error::Compile-only validation unexpectedly enabled target GDB"
     exit 1

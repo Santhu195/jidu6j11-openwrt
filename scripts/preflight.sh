@@ -386,8 +386,10 @@ for token in (
     'Rebased exact upstream PR #27480 ath11k 958 patch',
     'copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"',
     'PKG_RELEASE:=25',
+    'echo "CONFIG_TOOLCHAINOPTS=y" >> .config',
     'echo "# CONFIG_GDB is not set" >> .config',
     'Compile-only validation: target GDB disabled',
+    "grep -Fxq \'CONFIG_TOOLCHAINOPTS=y\' .config",
     "grep -Fxq \'# CONFIG_GDB is not set\' .config",
 ):
     if token not in prepare_script:
