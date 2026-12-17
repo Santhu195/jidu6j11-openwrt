@@ -166,7 +166,7 @@ sed -i 's/^PKG_RELEASE:=23$/PKG_RELEASE:=25/' "$mac80211_makefile"
   exit 1
 }
 grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || {
-  echo "::error::Guarded mac80211 release bump 23 -> 24 failed"
+  echo "::error::Guarded mac80211 release bump 23 -> 25 failed"
   exit 1
 }
 echo "Guarded mac80211 release bump applied: 23 -> 25"
@@ -239,7 +239,7 @@ if not directory.is_dir():
     sys.exit(f"Qualcomm kernel patch directory missing: {directory}")
 seen = {}
 for patch in sorted(directory.glob("*.patch")):
-    match = re.match(r"^(\\d{4})-", patch.name)
+    match = re.match(r"^(\d{4})-", patch.name)
     if not match:
         continue
     prefix = match.group(1)
