@@ -1,0 +1,55 @@
+# ath11k TX flow control, AQL and TXQ scheduler port
+
+Status: isolated experimental port staged; source preflight and QCN95xx module compilation have not yet run.
+Branch: `experiment/ath11k-tx-aql-scheduler`
+Base: `experiment/ath11k-cpu-qcn9074-compile-check` at `91b267c33bdc9d9a347b26f6e9bcca93c16da71c`
+Upstream source: [OpenWrt PR #26075](https://github.com/openwrt/openwrt/pull/26075), head `a7552e07ab1cf03aa27b61510191a485e547a884`.
+
+## Scope
+
+This is a focused port of ath11k transmit queue and airtime work for JIDU6611 (IPQ9554, integrated IPQ95xx 2.4 GHz radio and QCN9074 PCIe 5 GHz). It retains the existing local RX/page-pool work and the PR #27039 CAKE-MQ integration.
+
+Included ath11k patches:
+
+- `970`–`972`: ring-selector callback prerequisite and custom `wake_tx_queue` with hardware-ring flow control. The WCN6750 queue-mapping behavior in 970 is hardware-specific; it is retained as the prerequisite to the shared callback-signature change in 971 and does not alter IPQ95xx ring selection.
+- `973`: return in-flight frames to mac80211 during errors and firmware recovery, releasing their TX status and AQL airtime charges.
+- `974`: enable mac80211 Airtime Queue Limits (AQL) for ath11k.
+- `975`: expose pending TX MSDU counts in `soc_dp_stats`.
+- `976` and `979`: report TX/RX airtime and enable mac80211 airtime fairness accounting.
+- `977`–`978`: schedule active TXQs in the driver and restart scheduling when TX completions return airtime.
+- `980`–`981`: avoid dequeuing when the hardware ring/MSDU-ID pool is full and budget TX completion processing.
+- `9811`–`9812`: smooth transient low-rate PPDU reports and derive per-station AQL limits from measured PPDU airtime.
+- `984`: batch TX completion peer lookups and skb frees.
+- `9910`: process TX completions in chunks of 16. The local patch retains the existing four-argument `ath11k_dp_tx_complete_msdu()` API; it does not require PR #26075 patch 9902 (TCP TSO batching).
+
+Included mac80211 subsystem prerequisites (renumbered locally as `9000`–`9005` to avoid collisions with existing OpenWrt 514/515 subsystem patches): the HE TXQ memory bound, per-station AQL limit API, 64-bit airtime-estimate arithmetic, A-MPDU estimation flag propagation, safe narrowing/clamping, and band handling for AQL estimation.
+
+## Deliberately excluded
+
+- `519` AQL charge/refund audit counters: excluded to avoid always-on atomic accounting in the packet path. Existing AQL pending-airtime and ath11k pending-MSDU diagnostics remain available.
+- `9902`/TSO, Ethernet encapsulation, GRO/TCP aggregation and frame-list offload: outside the latency-focused queue-control scope.
+- `9731` station-aware accounting for Ethernet-encapsulated frames, which is only needed with the excluded encapsulation-offload path.
+- `985` TCL-ring batching and `986` BH-work TXQ wake batching: follow-up scheduler/throughput optimizations deferred until the first queue-control port is validated.
+- PPE/EDMA flow aggregation, AHB-specific IRQ spreading, bare-buffer conversion and ath12k-only changes.
+
+## Expected behavior and limitations
+
+AQL limits estimated airtime queued in the Wi-Fi driver/firmware. It is separate from WAN CAKE shaping. The driver scheduler gives mac80211's per-station/access-category TXQs opportunities to run when airtime becomes available. Hardware ring flow control is intended to leave frames queued in mac80211 when the TCL ring or MSDU-ID pool cannot accept them, rather than dequeuing and dropping them.
+
+The PR's published results are from IPQ8074/AHB testing, not this IPQ9554/QCN9074 PCIe setup. No QCN9074 performance claim is made until this exact combined source compiles and is tested on the router. AQL, fairness and scheduling can change airtime distribution and peak throughput; retain the changes only if the loaded-latency result improves without retries, stalls, packet loss or Moonlight frame-pacing regressions.
+
+## Protected baseline
+
+This branch does not intentionally change CAKE-MQ / PR #27039, QoSmate live rates/RTT/DiffServ, `packet_steering=0`, CPU governor, IRQ affinity, Wi-Fi regulatory settings, BDF files, transmit-power data or Tailscale IPv6 forwarding/recovery files.
+
+Keep software and hardware flow offload disabled during validation so packets continue through the intended CAKE path.
+
+## Validation gates
+
+1. Run source/patch preflight, including ath11k and subsystem patch inventories, unified-hunk checks, prepared-source symbol checks and byte-for-byte overlay verification.
+2. Compile `ath11k.ko`, `ath11k_pci.ko` and `ath11k_ahb.ko` against the exact IPQ95xx kernel configuration. This is a module compile gate, not a firmware build.
+3. Run the full six-profile firmware build, BDF APK content checks, kernel-config checks and sysupgrade metadata checks.
+4. On hardware, test both radios, station connect/reconnect and remove/add, multiple clients, sustained bidirectional traffic, TCL ring pressure, monitor start/stop and radio/firmware recovery. Inspect `soc_dp_stats`, pending TX MSDUs, `/sys/kernel/debug/ieee80211/phy*/aql`, station airtime, TX retries, dmesg, RXDMA/REO counters and memory stability.
+5. A/B against the unchanged live-router baseline. Compare idle and saturated WAN RTT percentiles, Wi-Fi uplink/downlink latency, jitter, loss, CAKE backlog/drops, CPU/softirq and Quest 3/Moonlight frame pacing. Repeat at least three times with the same clients, 5 GHz channel/width, RSSI and test server.
+
+Do not flash this candidate as daily firmware until all build gates and router-side A/B tests pass.

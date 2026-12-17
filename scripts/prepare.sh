@@ -146,9 +146,9 @@ for p in "$ROOT"/patches/openwrt/*.patch; do
 done
 echo "::endgroup::"
 
-# PR #27480 changes mac80211 PKG_RELEASE to 23 before the local RX patch set
-# is copied in. Apply the follow-up release bump against that resolved source
-# state instead of carrying a stale-index git-am patch.
+# PR #27480 sets mac80211 PKG_RELEASE to 23. This branch adds the ath11k
+# TX/AQL series and mac80211 airtime prerequisites, so rebuild this package
+# after upstream PRs are applied.
 mac80211_makefile="package/kernel/mac80211/Makefile"
 if [[ ! -f "$mac80211_makefile" ]]; then
   echo "::error::mac80211 Makefile is missing after upstream PR merges"
@@ -160,16 +160,16 @@ if [[ "$mac80211_release_count" != "1" || "$mac80211_release" != "23" ]]; then
   echo "::error::Expected exactly one mac80211 PKG_RELEASE:=23 after PR #27480; found count=$mac80211_release_count value=$mac80211_release"
   exit 1
 fi
-sed -i 's/^PKG_RELEASE:=23$/PKG_RELEASE:=24/' "$mac80211_makefile"
+sed -i 's/^PKG_RELEASE:=23$/PKG_RELEASE:=25/' "$mac80211_makefile"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || {
   echo "::error::mac80211 release field became ambiguous after bump"
   exit 1
 }
-grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || {
+grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || {
   echo "::error::Guarded mac80211 release bump 23 -> 24 failed"
   exit 1
 }
-echo "Guarded mac80211 release bump applied: 23 -> 24"
+echo "Guarded mac80211 release bump applied: 23 -> 25"
 
 # Overlay only new files or byte-identical files. Never overwrite an upstream
 # file silently: a collision usually means a patch is stale or targets changed.
@@ -267,6 +267,10 @@ bash "$ROOT/scripts/apply-cake-mq-stage.sh"
 
 echo "::group::Copy ath11k patches (collision-safe)"
 copy_overlay_tree "$ROOT/patches/ath11k" package/kernel/mac80211/patches/ath11k "ath11k"
+echo "::endgroup::"
+
+echo "::group::Copy mac80211 AQL subsystem patches (collision-safe)"
+copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"
 echo "::endgroup::"
 
 

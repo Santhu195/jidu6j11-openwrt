@@ -140,7 +140,7 @@ if re.search(r"(?m)^\+[^\n]*[ \t]/etc/qosmate\.sh(?:[ \t]|$)", qosmate_patch):
     sys.exit("QoSmate packaging patch hardcodes the retired /etc/qosmate.sh runtime path")
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
-                  root / "patches/qosmate", root / "patches/ath11k",
+                  root / "patches/qosmate", root / "patches/ath11k", root / "patches/subsys",
                   root / "tree/target/linux/qualcommbe/patches-6.18",
                   root / "tree/target/linux/generic/backport-6.18",
                   root / "experiments/cake-mq", root / "experiments/stability"):
@@ -339,11 +339,42 @@ required_ath11k = {
     "9918-wifi-ath11k-look-the-peer-of-a-received-MSDU-up-once.patch",
     "9919-wifi-ath11k-take-the-refill-buffer-lock-without-a-second-BH-disable.patch",
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
+    "970-wifi-ath11k-use-queue-mapping-for-WCN6750-ring-selection.patch",
+    "971-wifi-ath11k-remove-skb-parameter-from-get_ring_selector.patch",
+    "972-wifi-ath11k-implement-custom-wake_tx_queue-with-flow-control.patch",
+    "973-wifi-ath11k-free-tx-skbs-through-ieee80211_free_txsk.patch",
+    "974-wifi-ath11k-enable-airtime-queue-limits.patch",
+    "975-wifi-ath11k-report-the-pending-tx-MSDU-count-in-soc_.patch",
+    "976-wifi-ath11k-report-tx-airtime-and-enable-airtime-fai.patch",
+    "977-wifi-ath11k-schedule-TXQs-from-the-driver.patch",
+    "978-wifi-ath11k-run-the-TXQ-scheduler-on-tx-completion.patch",
+    "979-wifi-ath11k-charge-received-airtime-to-the-station-d.patch",
+    "980-wifi-ath11k-stop-a-scheduling-round-when-the-hardwar.patch",
+    "981-wifi-ath11k-budget-the-tx-completion-handler.patch",
+    "9811-wifi-ath11k-keep-a-lone-low-rate-PPDU-from-the-rate-given-to-mac80211.patch",
+    "9812-wifi-ath11k-set-the-AQL-limits-of-a-station-from-its-PPDUs.patch",
+    "984-wifi-ath11k-batch-TX-completion-frees-and-peer-lookups.patch",
+    "9910-wifi-ath11k-batch-the-TX-completions-of-a-poll.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
+
+subsys_dir = root / "patches/subsys"
+required_subsys = {
+    "9000-wifi-mac80211-keep-the-16-MB-TXQ-memory-limit-for-HE-radios.patch",
+    "9001-wifi-mac80211-let-a-driver-set-the-AQL-limits-of-a-station.patch",
+    "9002-wifi-mac80211-compute-the-airtime-estimate-in-64-bits.patch",
+    "9003-wifi-mac80211-use-the-ampdu-argument-of-ieee80211_calc_expected_tx_airtime.patch",
+    "9004-wifi-mac80211-clamp-the-AQL-airtime-estimate-before-narrowing-it.patch",
+    "9005-wifi-mac80211-need-the-band-only-for-a-legacy-rate-in-the-AQL-estimate.patch",
+}
+missing_subsys = sorted(name for name in required_subsys if not (subsys_dir / name).is_file())
+if missing_subsys:
+    sys.exit("required mac80211 AQL patches missing: " + ", ".join(missing_subsys))
+if (subsys_dir / "519-wifi-mac80211-count-the-airtime-AQL-charges-and-refunds.patch").exists():
+    sys.exit("always-on AQL charge/refund audit counters are excluded from the latency path")
 
 # PR #27480 installs its own copy of the lazy-monitor patch. The local
 # prepare overlay must replace only that exact upstream blob with the
@@ -353,12 +384,14 @@ for token in (
     '"$relative_path" == "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"',
     '881d1a4a5c78c165d3ee1d699a0671364a64fd6e',
     'Rebased exact upstream PR #27480 ath11k 958 patch',
+    'copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"',
+    'PKG_RELEASE:=25',
 ):
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 19 imported files are the RX-fix dependency chain plus the first RX
-# CPU/performance tranche. Local compatibility patches remain separate and
+# The 35 imported files comprise the RX correctness/performance chain plus
+# TX charge cleanup, flow-control, AQL/TXQ scheduling and completion batching.
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
@@ -370,14 +403,22 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 19:
-    sys.exit(f"expected exactly 19 imported ath11k RX/CPU patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 35:
+    sys.exit(f"expected exactly 35 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
         sys.exit(f"imported ath11k patch has CRLF line endings: {patch_name}")
     patch_header = patch_data.split(bytes([10]), 1)[0]
-    if not re.fullmatch(rb"From [0-9a-f]{40} Mon Sep 17 00:00:00 2001", patch_header):
+    mboxrd_patches = {
+        "970-wifi-ath11k-use-queue-mapping-for-WCN6750-ring-selection.patch",
+        "971-wifi-ath11k-remove-skb-parameter-from-get_ring_selector.patch",
+        "972-wifi-ath11k-implement-custom-wake_tx_queue-with-flow-control.patch",
+    }
+    if patch_name in mboxrd_patches:
+        if patch_header != b"From mboxrd@z Thu Jan  1 00:00:00 1970":
+            sys.exit(f"ath11k mailbox header changed unexpectedly: {patch_name}")
+    elif not re.fullmatch(rb"From [0-9a-f]{40} Mon Sep 17 00:00:00 2001", patch_header):
         sys.exit(f"imported ath11k patch is missing a valid git-format-patch header: {patch_name}")
     if bytes([10]) + b"Subject: [PATCH" not in patch_data:
         sys.exit(f"imported ath11k patch is missing its [PATCH] subject: {patch_name}")
@@ -426,6 +467,8 @@ def validate_unified_patch(patch):
         sys.exit(f"patch contains no unified-diff hunks: {patch}")
 
 for patch in sorted(ath11k_dir.glob("*.patch")):
+    validate_unified_patch(patch)
+for patch in sorted(subsys_dir.glob("*.patch")):
     validate_unified_patch(patch)
 
 page_pool_patch = (ath11k_dir /
@@ -587,7 +630,7 @@ step "Verify guarded mac80211 package release"
 mac80211_makefile="$ROOT/openwrt/package/kernel/mac80211/Makefile"
 [[ -f "$mac80211_makefile" ]] || fail "prepared mac80211 Makefile is missing"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || fail "prepared mac80211 Makefile must contain exactly one PKG_RELEASE field"
-grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "prepared mac80211 release must be 24 after the PR #27480 merge"
+grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || fail "prepared mac80211 release must be 25 after the ath11k TX/AQL overlay"
 endstep
 
 step "Verify QoSmate v1.10.0 installed-path migration metadata"
@@ -861,7 +904,7 @@ PY
   fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
 fi
 mac80211_makefile="package/kernel/mac80211/Makefile"
-grep -Fxq 'PKG_RELEASE:=24' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 24)"
+grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 25)"
 python3 - <<'PY'
 from pathlib import Path
 import re
@@ -875,6 +918,15 @@ for patch in sorted(source_patches.glob("*.patch")):
     prepared = prepared_patches / patch.name
     if not prepared.is_file() or patch.read_bytes() != prepared.read_bytes():
         sys.exit(f"prepared ath11k patch differs from repository source: {patch.name}")
+
+source_subsys = Path("../patches/subsys")
+prepared_subsys = Path("package/kernel/mac80211/patches/subsys")
+if not source_subsys.is_dir() or not prepared_subsys.is_dir():
+    sys.exit("mac80211 subsystem patch source or prepared directory is missing")
+for patch in sorted(source_subsys.glob("*.patch")):
+    prepared = prepared_subsys / patch.name
+    if not prepared.is_file() or patch.read_bytes() != prepared.read_bytes():
+        sys.exit(f"prepared mac80211 subsystem patch differs from repository source: {patch.name}")
 
 rx_sources = list(Path("build_dir").glob(
     "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
@@ -955,6 +1007,49 @@ for symbol in (
     if symbol not in rx_source:
         sys.exit(f"prepared ath11k RX source is missing expected hybrid allocator/table symbol: {symbol}")
 
+# Verify the new TX flow-control/AQL series is present in the prepared kernel sources.
+driver_dir = rx_source_path.parent
+mac_source = (driver_dir / "mac.c").read_text()
+dp_tx_source = (driver_dir / "dp_tx.c").read_text()
+core_source = (driver_dir / "core.c").read_text()
+dp_header = (driver_dir / "dp.h").read_text()
+for token, source in (
+    ("ath11k_mac_op_wake_tx_queue", mac_source),
+    ("ieee80211_next_txq", mac_source),
+    ("ieee80211_txq_schedule_start", mac_source),
+    ("ath11k_mac_tx_push_pending", mac_source),
+    ("NL80211_EXT_FEATURE_AQL", mac_source),
+    ("NL80211_EXT_FEATURE_AIRTIME_FAIRNESS", mac_source),
+    ("ieee80211_sta_register_airtime", rx_source),
+    ("charge_per_air", core_header),
+    ("txq_lock[IEEE80211_NUM_ACS]", core_header),
+    ("wake_tx_lock", dp_header),
+    ("ath11k_dp_tx_idr_has_room", dp_tx_source),
+    ("ath11k_dp_tx_free_pending", dp_tx_source),
+    ("ath11k_dp_tx_free_pending(ab)", core_source),
+    ("ieee80211_free_txskb", dp_tx_source),
+    ("ATH11K_DP_TX_COMPL_CHUNK", dp_tx_source),
+    ("struct ath11k_dp_tx_compl", dp_tx_source),
+):
+    if token not in source:
+        sys.exit(f"prepared ath11k TX/AQL source is missing expected symbol: {token}")
+
+mac80211_sources = list(Path("build_dir").glob(
+    "target-*/linux-*/mac80211-*/backports-*/net/mac80211/tx.c"
+))
+if len(mac80211_sources) != 1:
+    sys.exit(f"expected one prepared mac80211 tx.c, found {len(mac80211_sources)}")
+mac80211_dir = mac80211_sources[0].parent
+mac_tx = mac80211_sources[0].read_text()
+mac_airtime = (mac80211_dir / "airtime.c").read_text()
+for token, source in (
+    ("ieee80211_sta_set_aql_limits", mac_tx),
+    ("mul_u32_u32", mac_airtime),
+    ("band = NUM_NL80211_BANDS", mac_airtime),
+):
+    if token not in source:
+        sys.exit(f"prepared mac80211 AQL source is missing expected symbol: {token}")
+
 
 free_match = re.search(
     r"static int ath11k_dp_rxdma_buf_ring_free\([^;]*?\n\{(.*?)\n\}",
@@ -1002,7 +1097,7 @@ rejects = list(rx_source_path.parent.glob("*.rej"))
 if rejects:
     sys.exit("ath11k patch preparation left reject files: " +
              ", ".join(path.name for path in rejects))
-print("All repository ath11k patches are present byte-for-byte in the prepared mac80211 tree.")
+print("All repository ath11k and mac80211 subsystem patches are present byte-for-byte in the prepared mac80211 tree.")
 print("Hybrid RX datapath verified: page-pool refill, local page-fragment fallback/drain, and bounded RX-buffer ID table.")
 PY
 for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do

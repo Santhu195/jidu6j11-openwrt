@@ -10,6 +10,7 @@ on:
       - experiment/gaming
       - experiment/ath11k-cpu-qcn9074
       - experiment/ath11k-cpu-qcn9074-compile-check
+      - experiment/ath11k-tx-aql-scheduler
   workflow_dispatch:
     inputs:
       force:
