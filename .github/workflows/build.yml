@@ -90,18 +90,20 @@ jobs:
           restore-keys: |
             ccache-
 
-      - name: Restore OpenWrt host and IPQ95xx toolchain build cache
+      - name: Restore OpenWrt host and IPQ95xx toolchain build cache (compile runs only)
+        if: env.ATH11K_COMPILE_ONLY == 'true'
         uses: actions/cache/restore@v4
         with:
           path: cache/openwrt-build-cache
-          key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v1-${{ github.run_id }}
+          key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-${{ github.run_id }}
           restore-keys: |
-            openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v1-
+            openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-
 
       - name: Run fast source, kernel and package-patch preflight
         run: bash scripts/preflight.sh
 
       - name: Compile QCN9074 ath11k modules (no firmware image)
+        id: compile-modules
         if: env.ATH11K_COMPILE_ONLY == 'true'
         run: bash scripts/compile-ath11k-modules.sh
 
@@ -119,12 +121,12 @@ jobs:
           path: cache/ccache
           key: ccache-${{ github.run_id }}-preflight
 
-      - name: Save OpenWrt host and IPQ95xx toolchain build cache
-        if: always()
+      - name: Save OpenWrt host and IPQ95xx toolchain build cache (compile runs only)
+        if: always() && env.ATH11K_COMPILE_ONLY == 'true' && steps.compile-modules.outcome != 'skipped'
         uses: actions/cache/save@v4
         with:
           path: cache/openwrt-build-cache
-          key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v1-${{ github.run_id }}
+          key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-${{ github.run_id }}
 
   check:
 
