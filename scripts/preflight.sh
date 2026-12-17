@@ -926,6 +926,24 @@ if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
   [[ -x staging_dir/host/bin/libdeflate-gzip ]] || fail "OpenWrt host tools did not provide staging_dir/host/bin/libdeflate-gzip"
   echo "Building the IPQ95xx target toolchain required by kernel-module compilation"
   make toolchain/install -j"$compile_jobs" V=s
+
+  # KernelPackage build rules depend directly on $(LINUX_DIR)/.config.
+  # target/linux/prepare only unpacks and patches sources; target/linux/compile
+  # runs Kernel/Configure, writes the kernel .config, and builds kernel modules
+  # before the mac80211 backports package is compiled.
+  echo "Configuring and compiling the IPQ95xx kernel prerequisites"
+  make target/linux/compile -j"$compile_jobs" V=s
+  python3 - <<'PY'
+from pathlib import Path
+import sys
+
+configs = list(Path("build_dir").glob("target-*/linux-*/linux-*/.config"))
+if len(configs) != 1 or not configs[0].is_file() or configs[0].stat().st_size == 0:
+    sys.exit(f"expected exactly one non-empty prepared Linux kernel .config, found {len(configs)}")
+print(f"Kernel configuration prerequisite verified: {configs[0]}")
+PY
+
+  echo "Compiling the ath11k/mac80211 backports modules"
   make package/kernel/mac80211/compile -j"$compile_jobs" V=s
   python3 - <<'PY'
 from pathlib import Path
