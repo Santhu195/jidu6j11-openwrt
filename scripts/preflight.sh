@@ -355,7 +355,6 @@ required_ath11k = {
     "9811-wifi-ath11k-keep-a-lone-low-rate-PPDU-from-the-rate-given-to-mac80211.patch",
     "9812-wifi-ath11k-set-the-AQL-limits-of-a-station-from-its-PPDUs.patch",
     "984-wifi-ath11k-batch-TX-completion-frees-and-peer-lookups.patch",
-    "9910-wifi-ath11k-batch-the-TX-completions-of-a-poll.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -391,9 +390,9 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 36 imported files comprise the RX correctness/performance chain plus
+# The 35 imported files comprise the RX correctness/performance chain plus
 # TX charge cleanup, station-aware drop accounting, flow-control, AQL/TXQ
-# scheduling and completion batching.
+# scheduling and batch peer lookup/free on TX completions.
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
@@ -405,8 +404,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 36:
-    sys.exit(f"expected exactly 36 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 35:
+    sys.exit(f"expected exactly 35 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
@@ -1034,8 +1033,9 @@ for token, source in (
     ("ieee80211_free_txskb", dp_tx_source),
     ("sta_addr", dp_tx_source),
     ("ATH11K_SKB_STA", core_header),
-    ("ATH11K_DP_TX_COMPL_CHUNK", dp_tx_source),
     ("struct ath11k_dp_tx_compl", dp_tx_source),
+    ("status.free_list = &c->free", dp_tx_source),
+    ("napi_consume_skb(msdu, budget)", dp_tx_source),
 ):
     if token not in source:
         sys.exit(f"prepared ath11k TX/AQL source is missing expected symbol: {token}")

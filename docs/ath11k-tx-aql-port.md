@@ -20,15 +20,17 @@ Included ath11k patches:
 - `977`–`978`: schedule active TXQs in the driver and restart scheduling when TX completions return airtime.
 - `980`–`981`: avoid dequeuing when the hardware ring/MSDU-ID pool is full and budget TX completion processing.
 - `9811`–`9812`: smooth transient low-rate PPDU reports and derive per-station AQL limits from measured PPDU airtime.
-- `984`: batch TX completion peer lookups and skb frees.
-- `9910`: process TX completions in chunks of 16. The local patch retains the existing four-argument `ath11k_dp_tx_complete_msdu()` API; it does not require PR #26075 patch 9902 (TCP TSO batching).
+- `984`: batch TX completion peer lookups and skb frees. This is the selected completion-batching optimization for this branch.
+
+The more extensive `9910` per-poll chunk batching patch is deferred. It relies on `ath11k_dp_tx_seg` and `ath11k_dp_tx_complete_seg`, introduced by PR #26075 patch `9902` (TCP TSO batching). Importing `9910` without `9902` would leave an incomplete dependency; importing `9902` would broaden this latency-focused port into TCP segmentation/TSO, which is intentionally excluded. The reviewed `9910` candidate is archived under `experiments/ath11k-tx-aql/`, outside the build patch overlay.
 
 Included mac80211 subsystem prerequisites (renumbered locally as `9000`–`9005` to avoid collisions with existing OpenWrt 514/515 subsystem patches): the HE TXQ memory bound, per-station AQL limit API, 64-bit airtime-estimate arithmetic, A-MPDU estimation flag propagation, safe narrowing/clamping, and band handling for AQL estimation.
 
 ## Deliberately excluded
 
 - `519` AQL charge/refund audit counters: excluded to avoid always-on atomic accounting in the packet path. Existing AQL pending-airtime and ath11k pending-MSDU diagnostics remain available.
-- `9902`/TSO, Ethernet encapsulation, GRO/TCP aggregation and frame-list offload: outside the latency-focused queue-control scope.
+- `9902`/TSO, Ethernet encapsulation, GRO/TCP aggregation and frame-list offload: outside the latency-focused queue-control scope. `9910` is also deferred because it depends on 9902.
+
 - `985` TCL-ring batching and `986` BH-work TXQ wake batching: follow-up scheduler/throughput optimizations deferred until the first queue-control port is validated.
 - PPE/EDMA flow aggregation, AHB-specific IRQ spreading, bare-buffer conversion and ath12k-only changes.
 
