@@ -1,4 +1,5 @@
 # Git blob SHA-1 locks for RF calibration/regulatory/Wi-Fi files.
+# The 958 lazy-monitor patch is intentionally pinned after its reviewed RX-buffer-table compatibility rebase.
 # Active per-SKU BDFs refreshed from SahilB69/main 810cfc8 (PR #215-based 30 dBm board-data revision).
 fe66cecd4f0962e0256f52d7bfd892da4c26e219  bdf/board-jiorouter_ax6000-jidu6j11.ipq9574
 f47a575903e89f12ec900026a6e66e5e6532a9e1  patches/ath11k/959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch
@@ -17,5 +18,5 @@ e01a71c0ab76bf1d3cf74b1bc1a85c102f375c28  bdf/board-jiorouter_ax6000-jidu6811.qc
 e08727afb34b973cc7ba337bd205c01438d46de2  bdf/board-jiorouter_ax6000-jidu6911.ipq9574
 a49e60195e12659b3dcd9bb3881711670558ccd9  bdf/board-jiorouter_ax6000-jidu6911.qcn9074
 4cb70365f440f8f2c56d11607b0770b266ac7dbc  patches/ath11k/957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch
-881d1a4a5c78c165d3ee1d699a0671364a64fd6e  patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch
+1db0810b789fc46c553bf6ab3a6329beedd4fe91  patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch
 53a2b0793c761708c9fadc156247e28f41d30002  patches/ath11k/959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch
