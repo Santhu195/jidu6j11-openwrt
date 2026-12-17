@@ -179,7 +179,7 @@ if (( kernel_sublevel >= 68 )); then
     "target/linux/generic/backport-6.18/654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch|Subject: [PATCH] net: gso: cow head on tcp fraglist fallback to skb_segment|skb_cow_head(skb, 0)"
     "target/linux/generic/backport-6.18/654-02-v7.4-net-gso-fall-back-to-skb_segment-when-fraglist-cannot-satisfy-checksum.patch|Subject: [PATCH] net: gso: fall back to skb_segment when fraglist cannot|can_checksum_protocol(features, proto)"
   )
-  for entry in "\${tcp_gso_backports[@]}"; do
+  for entry in "${tcp_gso_backports[@]}"; do
     IFS='|' read -r patch expected_subject expected_symbol <<< "$entry"
     [[ -f "$patch" ]] || continue
     grep -Fq "$expected_subject" "$patch" || {
