@@ -168,7 +168,9 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0367", "0371"):
+if any(name.startswith("0367-") for name in qc_names):
+    sys.exit("local PPE RX skb-ownership patch duplicates OpenWrt main's upstream 0371 fix; keep the upstream patch only")
+for prefix in ("0363", "0364", "0365", "0371"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -879,6 +881,7 @@ for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; 
 done
 edma_patch_dir="target/linux/qualcommbe/patches-6.18"
 [[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
+[[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-ppe-fix-freed-skb-reuse-in-rx-reaping.patch" ]] || fail "OpenWrt main PPE RX skb-ownership fix missing"
 [[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 0371 follow-up missing"
 [[ -f "$edma_patch_dir/0366-net-ethernet-qualcomm-ppe-prevent-tx-error-counter-underflow.patch" ]] || fail "upstream PPE TX-counter underflow fix missing"
 jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
