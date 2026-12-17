@@ -147,12 +147,12 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0366", "0371"):
+for prefix in ("0363", "0364", "0365", "0367", "0371"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
 if any("do-not-reuse-a-freed-skb" in name for name in qc_names):
-    sys.exit("obsolete 0366 is still present; PR #24191 must replace it")
+    sys.exit("obsolete do-not-reuse-a-freed-skb PPE patch is still present; keep the reviewed RX ownership fix instead")
 
 # Local files under experiments/cake-mq are archived review snapshots only.
 # The build uses PR #27039 as its sole source of CAKE patch code.
