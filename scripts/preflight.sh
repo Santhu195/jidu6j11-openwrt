@@ -343,6 +343,18 @@ missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / na
 if missing_ath11k:
     sys.exit("required ath11k patches missing: " + ", ".join(missing_ath11k))
 
+# PR #27480 installs its own copy of the lazy-monitor patch. The local
+# prepare overlay must replace only that exact upstream blob with the
+# RX-buffer-table-compatible 958 patch; reject any unreviewed replacement.
+prepare_script = (root / "scripts/prepare.sh").read_text()
+for token in (
+    '"$relative_path" == "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"',
+    '881d1a4a5c78c165d3ee1d699a0671364a64fd6e',
+    'Rebased exact upstream PR #27480 ath11k 958 patch',
+):
+    if token not in prepare_script:
+        sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
+
 # The 19 imported files are the RX-fix dependency chain plus the first RX
 # CPU/performance tranche. Local compatibility patches remain separate and
 # are validated with the router's existing ath11k patch set.

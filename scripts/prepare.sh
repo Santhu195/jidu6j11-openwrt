@@ -165,6 +165,24 @@ copy_overlay_tree() {
         echo "Identical overlay file retained: $label/$relative_path"
         continue
       fi
+
+      # OpenWrt PR #27480 already installs Sahil's original 958 patch. This
+      # router branch carries a narrowly rebased copy because local patch 983
+      # replaces the RX IDR with a bounded table. Replace only the exact
+      # upstream PR blob; any other upstream version/collision remains fatal.
+      if [[ "$label" == "ath11k" &&
+            "$relative_path" == "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch" &&
+            -f "$destination_file" && ! -L "$destination_file" ]]; then
+        upstream_sha="$(git -C "$ROOT/openwrt" hash-object "$destination_file")"
+        if [[ "$upstream_sha" != "881d1a4a5c78c165d3ee1d699a0671364a64fd6e" ]]; then
+          echo "::error::Refusing to replace unexpected upstream PR #27480 ath11k 958 patch (blob $upstream_sha)"
+          return 1
+        fi
+        cp -p "$source_file" "$destination_file"
+        echo "Rebased exact upstream PR #27480 ath11k 958 patch for local RX-buffer-table patch 983"
+        continue
+      fi
+
       echo "::error::Overlay collision ($label): $relative_path already exists with different content"
       return 1
     fi
