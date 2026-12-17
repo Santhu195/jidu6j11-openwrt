@@ -3,7 +3,7 @@ From: Espen Solli Grande <espensgr@gmail.com>
 Date: Tue, 8 Dec 2026 19:30:00 +0530
 Subject: [PATCH] tailscale: preserve firewall state on package upgrades
 
-Adapt OpenWrt packages PR #30728 to the current Tailscale 1.106.4 feed
+Adapt OpenWrt packages PR #30728 to the current Tailscale 1.106.5 feed
 version. Skip cleanup while tailscaled is running, make procd watch the
 daemon binary, and run cleanup only after procd has stopped the daemon.
 ---
@@ -18,7 +18,7 @@ diff --git a/net/tailscale/Makefile b/net/tailscale/Makefile
  include $(TOPDIR)/rules.mk
  
  PKG_NAME:=tailscale
- PKG_VERSION:=1.106.4
+ PKG_VERSION:=1.106.5
 -PKG_RELEASE:=1
 +PKG_RELEASE:=2
  
