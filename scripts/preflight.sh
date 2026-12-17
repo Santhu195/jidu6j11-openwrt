@@ -1061,6 +1061,22 @@ for token, source in (
     if token not in source:
         sys.exit(f"prepared ath11k TX/AQL source is missing expected symbol: {token}")
 
+# The low-memory ath11k ring profile removes DP_TX_IDR_SIZE and makes the
+# completion ring length runtime-selected. Catch mismatches before compilation.
+if "DP_TX_IDR_SIZE" in dp_tx_source or "DP_TX_IDR_SIZE" in dp_header:
+    sys.exit("prepared ath11k TX path still references removed DP_TX_IDR_SIZE")
+if "dp->profile->tx_comp_ring_size - 1, GFP_ATOMIC" not in dp_tx_source:
+    sys.exit("ath11k TX IDR allocator does not use the selected completion-ring profile")
+if ("bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab," not in dp_tx_source or
+        "ab->dp.profile->tx_comp_ring_size - 1" not in dp_tx_source):
+    sys.exit("ath11k TX admission check does not use the selected completion-ring profile")
+if "#define ATH11K_TX_COMPL_NEXT(ab, x)" not in dp_header:
+    sys.exit("prepared ath11k completion macro signature differs from expected (ab, x) API")
+if "ATH11K_TX_COMPL_NEXT(ab, tx_ring->tx_status_tail)" not in dp_tx_source:
+    sys.exit("ath11k TX completion budget loop omits the required base-pointer macro argument")
+if "ath11k_dp_tx_idr_has_room(ar->ab, tx_ring)" not in mac_source:
+    sys.exit("ath11k TXQ scheduler does not pass the base pointer to the IDR capacity check")
+
 mac80211_sources = list(Path("build_dir").glob(
     "target-*/linux-*/mac80211-*/backports-*/net/mac80211/tx.c"
 ))
