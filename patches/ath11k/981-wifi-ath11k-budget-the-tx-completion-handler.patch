@@ -63,21 +63,16 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	u32 *desc;
  	u32 msdu_id;
  	u8 mac_id, i;
-@@ -884,10 +886,13 @@ void ath11k_dp_tx_completion_handler(str
- 
- 	spin_unlock_bh(&status_ring->lock);
- 
+@@ -886,1 +888,3 @@ void ath11k_dp_tx_completion_handler(str
 -	while (ATH11K_TX_COMPL_NEXT(tx_ring->tx_status_tail) != tx_ring->tx_status_head) {
 +	while (done < budget &&
 +	       ATH11K_TX_COMPL_NEXT(tx_ring->tx_status_tail) !=
 +	       tx_ring->tx_status_head) {
- 		struct hal_wbm_release_ring *tx_status;
+@@ -890,3 +892,4 @@ void ath11k_dp_tx_completion_handler(str
  		u32 desc_id;
  
 +		done++;
  		tx_ring->tx_status_tail =
- 			ATH11K_TX_COMPL_NEXT(tx_ring->tx_status_tail);
- 		tx_status = &tx_ring->tx_status[tx_ring->tx_status_tail];
 @@ -951,6 +956,8 @@ void ath11k_dp_tx_completion_handler(str
  	for_each_set_bit(i, &push, ab->num_radios * IEEE80211_NUM_ACS)
  		ath11k_mac_tx_push_pending(ab->pdevs[i / IEEE80211_NUM_ACS].ar,

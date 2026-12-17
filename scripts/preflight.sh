@@ -887,6 +887,19 @@ for source in sources:
     for number in range(max(0, start - 4), min(len(lines), start + 85)):
         print(f"{number + 1}: {lines[number]!r}")
 
+tx_sources = list(Path("build_dir").glob(
+    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_tx.c"
+))
+for source in tx_sources:
+    lines = source.read_text().splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if "void ath11k_dp_tx_completion_handler" in line), None)
+    if start is None:
+        continue
+    print(f"=== prepared dp_tx.c completion handler context: {source} ===")
+    for number in range(start, min(len(lines), start + 125)):
+        print(f"{number + 1}: {lines[number]!r}")
+
 headers = list(Path("build_dir").glob(
     "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/core.h"
 ))
@@ -1038,6 +1051,9 @@ for token, source in (
     ("struct ath11k_dp_tx_compl", dp_tx_source),
     ("status.free_list = &c->free", dp_tx_source),
     ("napi_consume_skb(msdu, budget)", dp_tx_source),
+    ("while (done < budget &&", dp_tx_source),
+    ("done++;", dp_tx_source),
+    ("return done;", dp_tx_source),
 ):
     if token not in source:
         sys.exit(f"prepared ath11k TX/AQL source is missing expected symbol: {token}")
