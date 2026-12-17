@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 180
     env:
       VARIANT: ${{ inputs.variant || 'standard' }}
-      ATH11K_COMPILE_ONLY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[ath11k-compile]')) || (github.event_name == 'workflow_dispatch' && inputs.compile_ath11k) }}
+      ATH11K_COMPILE_ONLY: ${{ (github.event_name == 'push' && (contains(github.event.head_commit.message, '[ath11k-compile]') || github.ref_name == 'experiment/ath11k-cpu-qcn9074-compile-check')) || (github.event_name == 'workflow_dispatch' && inputs.compile_ath11k) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
