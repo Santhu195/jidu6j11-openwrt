@@ -54,20 +54,30 @@ for n in $EXTRA_PRS; do
       exit 1
     fi
 
-    # PR #27039 only refreshes hunk offsets in these unrelated target patches.
-    # Keep current OpenWrt main's versions, but only after proving the PR
-    # versions differ solely in numeric unified-diff hunk coordinates.
+    # PR #27039's branch is based on an older OpenWrt main revision. These
+    # three conflicting files were independently updated on current main, so
+    # comparing HEAD directly with the PR head misclassifies upstream changes.
+    # Compare the PR head with its actual merge-base instead; only hunk-offset
+    # refreshes are eligible for automatic resolution.
+    pr_merge_base="$(git merge-base HEAD "$sha")" || {
+      echo "::error::Cannot determine PR #27039 merge-base"
+      exit 1
+    }
+    if [ -z "$pr_merge_base" ]; then
+      echo "::error::PR #27039 merge-base is empty"
+      exit 1
+    fi
+    echo "Validating PR #27039 conflict files against merge-base $pr_merge_base"
+
     mapfile -t conflicts < <(git diff --name-only --diff-filter=U)
-    if [ "${#conflicts[@]}" -eq 0 ]; then
+    if [ "$(git diff --name-only --diff-filter=U | wc -l)" -eq 0 ]; then
       echo "::error::PR #27039 merge failed without identifiable conflict files"
       exit 1
     fi
 
-    for path in "${conflicts[@]}"; do
+    for path in "\${conflicts[@]}"; do
       case "$path" in
-        target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|\
-        target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|\
-        target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
+        target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
           ;;
         *)
           echo "::error::Unexpected PR #27039 merge conflict: $path"
@@ -76,14 +86,14 @@ for n in $EXTRA_PRS; do
       esac
 
       if ! diff -u \
-        <(git show "HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
-        <(git show "FETCH_HEAD:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
+        <(git show "$pr_merge_base:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
+        <(git show "$sha:$path" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@ HUNK_OFFSETS_NORMALIZED @@/') \
         >/dev/null; then
-        echo "::error::PR #27039 changes more than hunk offsets in $path; refusing automatic resolution"
+        echo "::error::PR #27039 changes more than hunk offsets relative to merge-base in $path; refusing automatic resolution"
         exit 1
       fi
 
-      echo "Keeping current OpenWrt main version for offset-only PR #27039 conflict: $path"
+      echo "Keeping current OpenWrt main version after confirming PR #27039 only refreshed hunk offsets: $path"
       git checkout --ours -- "$path"
       git add -- "$path"
     done
