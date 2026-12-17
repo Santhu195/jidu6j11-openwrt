@@ -179,7 +179,6 @@ ath11k_dir = root / "patches/ath11k"
 expected_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
     "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
-    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
 }
 present_ath11k = {p.name for p in ath11k_dir.glob("*.patch")}
@@ -333,7 +332,6 @@ required_ath11k = {
     "969756-wifi-ath11k-set-up-the-monitor-reap-timer-on-every-target.patch",
     "982-wifi-ath11k-use-page_pool-for-the-RX-refill-ring.patch",
     "983-wifi-ath11k-replace-the-RX-buffer-IDR-with-a-table.patch",
-    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
     "9908-wifi-ath11k-set-the-skb-hash-of-a-received-frame-from-the-hardware.patch",
     "9916-wifi-ath11k-sync-a-cached-ring-s-new-entries-once-per-head-read.patch",
     "9917-wifi-ath11k-prefetch-the-buffers-of-the-REO-entries-ahead.patch",
@@ -355,7 +353,6 @@ local_ath11k = {
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
-    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
 if len(imported_ath11k) != 19:
@@ -526,22 +523,18 @@ if "-\tif (ar->ab->hw_params.rxdma1_enable) {" not in lazy_monitor_patch:
 if "ath11k_dp_rxdma_mon_buf_ring_setup" not in lazy_monitor_patch:
     sys.exit("ath11k 958 lazy monitor-ring setup entry point is missing")
 
-table_monitor_patch = (ath11k_dir /
-    "984-wifi-ath11k-use-rx-buffer-table-for-lazy-monitor-setup.patch").read_text()
 for token in (
-    "-\tspin_lock_bh(&rx_ring->idr_lock);",
-    "-\tempty = idr_is_empty(&rx_ring->bufs_idr);",
     "+\tspin_lock_bh(&rx_ring->bufs_lock);",
     "+\tempty = !rx_ring->bufs || !rx_ring->num_ids ||",
     "+\t\trx_ring->num_free == rx_ring->num_ids - 1;",
 ):
-    if table_monitor_patch.count(token) != 2:
-        sys.exit("ath11k 984 must rebase both lazy-monitor emptiness checks onto the RX-buffer table: " + token)
-added_table_monitor_lines = "\n".join(
-    line[1:] for line in table_monitor_patch.splitlines() if line.startswith("+")
+    if lazy_monitor_patch.count(token) != 2:
+        sys.exit("ath11k 958 must check RX-buffer-table emptiness before and after lazy setup: " + token)
+added_lazy_monitor_lines = "\n".join(
+    line[1:] for line in lazy_monitor_patch.splitlines() if line.startswith("+")
 )
-if "idr_lock" in added_table_monitor_lines or "idr_is_empty(" in added_table_monitor_lines:
-    sys.exit("ath11k 984 reintroduces IDR fields removed by the RX-buffer table conversion")
+if "idr_lock" in added_lazy_monitor_lines or "idr_is_empty(" in added_lazy_monitor_lines:
+    sys.exit("ath11k 958 reintroduces IDR state removed by the RX-buffer-table conversion")
 
 rc_local = (root / "files/etc/rc.local").read_text()
 if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):

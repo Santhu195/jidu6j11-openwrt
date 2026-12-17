@@ -16,16 +16,20 @@ buffers. Once populated, buffers remain in the ring until pdev teardown
 in ath11k_dp_rx_pdev_free() so stopping monitor mode does not race with
 NAPI/DMA or desynchronize the LMAC SRNG pointers.
 
+The local RX-buffer-table conversion (patch 983) replaces the ring IDR
+with a bounded table. Check that table's allocation and free state under
+bufs_lock so lazy monitor setup remains compatible with the converted ring.
+
 Signed-off-by: Sahil Bakshi <sahilbakshi2001@gmail.com>
 ---
- drivers/net/wireless/ath/ath11k/dp_rx.c | 33 +++++++++++++++++++++----
+ drivers/net/wireless/ath/ath11k/dp_rx.c | 35 ++++++++++++++++++++++++++++++-----
  drivers/net/wireless/ath/ath11k/dp_rx.h |  1 +
  drivers/net/wireless/ath/ath11k/dp_tx.c |  7 ++++++
- 3 files changed, 36 insertions(+), 5 deletions(-)
+ 3 files changed, 38 insertions(+), 5 deletions(-)
 
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -492,6 +492,34 @@ static int ath11k_dp_rxdma_ring_buf_setup(struct ath11k *ar,
+@@ -492,6 +492,36 @@ static int ath11k_dp_rxdma_ring_buf_setup(struct ath11k *ar,
  	return 0;
  }
  
@@ -38,9 +42,10 @@ Signed-off-by: Sahil Bakshi <sahilbakshi2001@gmail.com>
 +	if (!ar->ab->hw_params.rxdma1_enable)
 +		return 0;
 +
-+	spin_lock_bh(&rx_ring->idr_lock);
-+	empty = idr_is_empty(&rx_ring->bufs_idr);
-+	spin_unlock_bh(&rx_ring->idr_lock);
++	spin_lock_bh(&rx_ring->bufs_lock);
++	empty = !rx_ring->bufs || !rx_ring->num_ids ||
++		rx_ring->num_free == rx_ring->num_ids - 1;
++	spin_unlock_bh(&rx_ring->bufs_lock);
 +
 +	if (!empty)
 +		return 0;
@@ -50,9 +55,10 @@ Signed-off-by: Sahil Bakshi <sahilbakshi2001@gmail.com>
 +	if (ret)
 +		return ret;
 +
-+	spin_lock_bh(&rx_ring->idr_lock);
-+	empty = idr_is_empty(&rx_ring->bufs_idr);
-+	spin_unlock_bh(&rx_ring->idr_lock);
++	spin_lock_bh(&rx_ring->bufs_lock);
++	empty = !rx_ring->bufs || !rx_ring->num_ids ||
++		rx_ring->num_free == rx_ring->num_ids - 1;
++	spin_unlock_bh(&rx_ring->bufs_lock);
 +
 +	return empty ? -ENOMEM : 0;
 +}
