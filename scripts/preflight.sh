@@ -180,6 +180,7 @@ expected_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
     "958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch",
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
+    "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 present_ath11k = {p.name for p in ath11k_dir.glob("*.patch")}
 missing_ath11k = expected_ath11k - present_ath11k
@@ -337,6 +338,7 @@ required_ath11k = {
     "9917-wifi-ath11k-prefetch-the-buffers-of-the-REO-entries-ahead.patch",
     "9918-wifi-ath11k-look-the-peer-of-a-received-MSDU-up-once.patch",
     "9919-wifi-ath11k-take-the-refill-buffer-lock-without-a-second-BH-disable.patch",
+    "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -365,6 +367,7 @@ local_ath11k = {
     "959-wifi-ath11k-scale-dp-rings-on-low-memory-systems.patch",
     "96974-wifi-ath11k-free-the-IRQs-requested-before-a-failure-in-PCI-IRQ-setup.patch",
     "96975-wifi-ath11k-spread-the-DP-ring-interrupts-over-the-CPUs.patch",
+    "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
 if len(imported_ath11k) != 19:
@@ -891,6 +894,31 @@ for field in ("struct ieee80211_sta *sta;", "bool sta_valid;"):
         sys.exit(f"prepared ath11k_skb_rxcb must contain exactly one {field}")
 if "eth_native" in rxcb_body:
     sys.exit("prepared ath11k_skb_rxcb unexpectedly contains eth_native; pinned backports 7.2 layout differs")
+# The station-cache addition must not push this control block beyond skb->cb.
+rxcb_layout = (
+    "dma_addr_t paddr;",
+    "struct hal_rx_desc *rx_desc;",
+    "struct ieee80211_sta *sta;",
+    "u16 peer_id;",
+    "u16 seq_no;",
+    "bool is_first_msdu;",
+    "bool is_last_msdu;",
+    "bool is_continuation;",
+    "bool is_mcbc;",
+    "bool is_eapol;",
+    "u8 err_rel_src;",
+    "u8 err_code;",
+    "u8 mac_id;",
+    "u8 unmapped;",
+    "u8 is_frag;",
+    "u8 tid;",
+    "bool sta_valid;",
+)
+if any(rxcb_body.count(field) != 1 for field in rxcb_layout):
+    sys.exit("prepared ath11k_skb_rxcb fields are missing or duplicated after the packing patch")
+rxcb_positions = [rxcb_body.index(field) for field in rxcb_layout]
+if rxcb_positions != sorted(rxcb_positions):
+    sys.exit("prepared ath11k_skb_rxcb is not packed in pointer/word/byte-field order")
 for assignment in ("rxcb->sta = peer ? peer->sta : NULL;",
                    "rxcb->sta_valid = true;",
                    "rxcb->sta_valid = false;"):

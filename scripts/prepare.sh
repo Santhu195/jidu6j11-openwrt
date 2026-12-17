@@ -31,6 +31,28 @@ echo "::group::Clone OpenWrt"
 rm -rf openwrt
 git clone --branch "$OPENWRT_BRANCH" "$OPENWRT_REPO" openwrt
 cd openwrt
+
+# Reuse the expensive host tools and IPQ95xx GCC toolchain between CI runs.
+# These directories are cached outside the disposable OpenWrt checkout so
+# the clean clone above cannot delete them. OpenWrt's own stamps still decide
+# which components need rebuilding after source/config changes.
+BUILD_CACHE_ROOT="$ROOT/cache/openwrt-build-cache"
+TOOLCHAIN_CACHE_SUFFIX="aarch64_cortex-a53_gcc-15.3.0_musl"
+mkdir -p "$BUILD_CACHE_ROOT"
+for relative_path in \
+  "staging_dir/host" \
+  "build_dir/host" \
+  "staging_dir/toolchain-$TOOLCHAIN_CACHE_SUFFIX" \
+  "build_dir/toolchain-$TOOLCHAIN_CACHE_SUFFIX"; do
+  cached_path="$BUILD_CACHE_ROOT/$relative_path"
+  checkout_path="$ROOT/openwrt/$relative_path"
+  mkdir -p "$cached_path" "$(dirname "$checkout_path")"
+  if [[ -e "$checkout_path" || -L "$checkout_path" ]]; then
+    rm -rf "$checkout_path"
+  fi
+  ln -s "$cached_path" "$checkout_path"
+done
+echo "Attached persistent OpenWrt host/toolchain cache (GCC 15.3.0, IPQ95xx)."
 UPSTREAM_SHA="$(git rev-parse HEAD)"
 PR_SHA=""
 if [ -n "$PR_NUMBER" ]; then

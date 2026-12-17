@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Santhu195 <46423465+Santhu195@users.noreply.github.com>
+Subject: [PATCH] wifi: ath11k: keep RX control block within skb->cb
+
+Patch 9918 adds the cached station pointer and validity flag to
+ath11k_skb_rxcb. With the original member order, pointer alignment
+pads the structure to 56 bytes, exceeding the 48-byte skb->cb area.
+
+Group pointer and 16-bit fields before byte-sized metadata. This keeps
+all fields and behavior unchanged while reducing the structure to
+40 bytes on the target architecture.
+
+---
+ drivers/net/wireless/ath/ath11k/core.h | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath11k/core.h
++++ b/drivers/net/wireless/ath/ath11k/core.h
+@@ -130,20 +130,20 @@ struct ath11k_skb_rxcb {
+ 	dma_addr_t paddr;
++	struct hal_rx_desc *rx_desc;
++	/* Station captured by ath11k_dp_rx_h_mpdu() for this frame. */
++	struct ieee80211_sta *sta;
++	u16 peer_id;
++	u16 seq_no;
+ 	bool is_first_msdu;
+ 	bool is_last_msdu;
+ 	bool is_continuation;
+ 	bool is_mcbc;
+ 	bool is_eapol;
+-	struct hal_rx_desc *rx_desc;
+ 	u8 err_rel_src;
+ 	u8 err_code;
+ 	u8 mac_id;
+ 	u8 unmapped;
+ 	u8 is_frag;
+ 	u8 tid;
+-	u16 peer_id;
+-	u16 seq_no;
+-	/* Station captured by ath11k_dp_rx_h_mpdu() for this frame. */
+-	struct ieee80211_sta *sta;
+ 	bool sta_valid;
+ };
