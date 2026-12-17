@@ -368,8 +368,8 @@ if missing_ath11k:
 ring_profile_patch = (ath11k_dir / "980-wifi-ath11k-stop-a-scheduling-round-when-the-hardwar.patch").read_text()
 completion_budget_patch = (ath11k_dir / "981-wifi-ath11k-budget-the-tx-completion-handler.patch").read_text()
 profile_prototype = (
-    "bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,\\n"
-    "+\\t\\t\\t\\t       struct dp_tx_ring *tx_ring);"
+    "bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,\n"
+    "+\t\t\t\t       struct dp_tx_ring *tx_ring);"
 )
 if profile_prototype not in ring_profile_patch:
     sys.exit("ath11k patch 980 does not define the profile-aware TX-IDR helper prototype")
