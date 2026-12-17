@@ -469,6 +469,48 @@ step "Prepare and apply the complete Linux kernel patch series"
 make target/linux/prepare -j1 V=s
 python3 - <<'PY'
 from pathlib import Path
+import re
+import sys
+
+details = Path("target/linux/generic/kernel-6.18")
+match = re.search(r"^LINUX_VERSION-6\\.18\\s*=\\s*\\.(\\d+)\\s*$", details.read_text(), re.M)
+if not match:
+    sys.exit("cannot determine Linux 6.18 stable sublevel from target/linux/generic/kernel-6.18")
+sublevel = int(match.group(1))
+
+if sublevel >= 68:
+    redundant_patch = Path(
+        "target/linux/generic/backport-6.18/"
+        "654-01-v7.4-net-gso-cow-head-on-tcp-fraglist-fallback-to-skb_segment.patch"
+    )
+    if redundant_patch.exists():
+        sys.exit("duplicate 654-01 TCP fraglist backport remains in the prepared kernel patch tree")
+
+    checks = {
+        "net/ipv4/tcp_offload.c": "tcp4_gso_segment",
+        "net/ipv6/tcpv6_offload.c": "tcp6_gso_segment",
+    }
+    for relative, function in checks.items():
+        candidates = list(Path("build_dir").glob(
+            f"target-*/linux-*/linux-*/{relative}"
+        ))
+        if len(candidates) != 1:
+            sys.exit(f"expected one prepared {relative}, found {len(candidates)}")
+        source = candidates[0].read_text()
+        start = source.find(f"static struct sk_buff *{function}")
+        end = source.find("\\n}\\n", start)
+        if start < 0 or end < 0:
+            sys.exit(f"cannot locate prepared {function}() in {relative}")
+        body = source[start:end]
+        for symbol in ("skb_gso_fraglist_ok(", "skb_cow_head(skb, 0)"):
+            if symbol not in body:
+                sys.exit(f"kernel 6.18.{sublevel} is missing {symbol} in {function}()")
+        print(f"Linux 6.18.{sublevel}: upstream TCP fraglist fix verified in {relative}")
+else:
+    print(f"Linux 6.18.{sublevel}: 654-01 backport remains required and was not skipped.")
+PY
+python3 - <<'PY'
+from pathlib import Path
 import sys
 
 candidates = list(Path("build_dir").glob("target-*/linux-*/linux-*/net/sched/sch_cake.c"))
