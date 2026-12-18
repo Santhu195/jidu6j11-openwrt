@@ -168,7 +168,7 @@ qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
 # 9999 is reserved for local Qualcomm follow-ups after the upstream patch series.
 # The resolved-tree scan below fails if upstream ever claims this prefix.
-for prefix in ("0363", "0364", "0365", "0367", "9999"):
+for prefix in ("0363", "0364", "0365", "9999"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -492,6 +492,31 @@ python3 - <<'PY'
 from pathlib import Path
 import sys
 
+sources = list(Path("build_dir").glob(
+    "target-*/linux-*/linux-*/drivers/net/ethernet/qualcomm/ppe/edma_rx.c"
+))
+if len(sources) != 1:
+    sys.exit(f"expected one prepared Qualcomm edma_rx.c, found {len(sources)}")
+source = sources[0].read_text()
+required = (
+    "skb_head->ip_summed = edma_rx_checksum_verify(rxdesc_pri, skb_head);",
+    "next_skb = (struct sk_buff *)EDMA_RXDESC_OPAQUE_GET(next_rxdesc_pri);",
+)
+for token in required:
+    if token not in source:
+        sys.exit("upstream Qualcomm PPE RX ownership fix is missing: " + token)
+start = source.find("static bool edma_rx_handle_linear_packets(")
+end = source.find("\n}\n", start) if start >= 0 else -1
+if start < 0 or end < 0:
+    sys.exit("cannot locate prepared edma_rx_handle_linear_packets()")
+if "dev_kfree_skb_any(skb)" in source[start:end]:
+    sys.exit("linear RX helper still frees an skb owned by the reap loop")
+print("Upstream Qualcomm PPE 0371 RX ownership fix applied and verified in edma_rx.c.")
+PY
+python3 - <<'PY'
+from pathlib import Path
+import sys
+
 details = Path("target/linux/generic/kernel-6.18")
 version_line = next(
     (line for line in details.read_text().splitlines()
@@ -574,6 +599,7 @@ for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; 
 done
 edma_patch_dir="target/linux/qualcommbe/patches-6.18"
 [[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
+[[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-ppe-fix-freed-skb-reuse-in-rx-reaping.patch" ]] || fail "upstream OpenWrt 0371 PPE RX ownership fix missing"
 [[ -f "$edma_patch_dir/9999-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 9999 reserved-tail follow-up missing"
 jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
 grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"
