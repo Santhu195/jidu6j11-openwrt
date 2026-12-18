@@ -441,7 +441,11 @@ jobs:
         release_tags="$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^snapshot-' || true)"
         if [[ -n "$branch_suffix" ]]; then
           release_tags="$(printf '%s\n' "$release_tags" | while IFS= read -r candidate; do
-            [[ "$candidate" == *"$branch_suffix" ]] && printf '%s\n' "$candidate"
+            # A non-matching final tag must not make this command substitution fail
+            # under GitHub Actions bash -e -o pipefail.
+            case "$candidate" in
+              *"$branch_suffix") printf '%s\n' "$candidate" ;;
+            esac
           done)"
         else
           release_tags="$(printf '%s\n' "$release_tags" | grep -E '^snapshot-[0-9]{8}-cake-707(-minimal)?$' || true)"
