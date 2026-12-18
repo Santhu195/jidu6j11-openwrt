@@ -166,7 +166,9 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
 
 qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
-for prefix in ("0363", "0364", "0365", "0367", "0371"):
+# 9999 is reserved for local Qualcomm follow-ups after the upstream patch series.
+# The resolved-tree scan below fails if upstream ever claims this prefix.
+for prefix in ("0363", "0364", "0365", "0367", "9999"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -572,7 +574,7 @@ for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; 
 done
 edma_patch_dir="target/linux/qualcommbe/patches-6.18"
 [[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
-[[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 0371 follow-up missing"
+[[ -f "$edma_patch_dir/9999-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 9999 reserved-tail follow-up missing"
 jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
 grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"
 grep -Fq 'spi-tx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC TX quad width missing"
