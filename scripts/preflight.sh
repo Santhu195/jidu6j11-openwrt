@@ -901,7 +901,7 @@ if ! make package/kernel/mac80211/prepare -j"${PREFLIGHT_JOBS}" V=s; then
 from pathlib import Path
 
 sources = list(Path("build_dir").glob(
-    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
+    "target-*/linux-*/mac80211-regular/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
 ))
 for source in sources:
     lines = source.read_text().splitlines()
@@ -914,7 +914,7 @@ for source in sources:
         print(f"{number + 1}: {lines[number]!r}")
 
 tx_sources = list(Path("build_dir").glob(
-    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_tx.c"
+    "target-*/linux-*/mac80211-regular/backports-*/drivers/net/wireless/ath/ath11k/dp_tx.c"
 ))
 for source in tx_sources:
     lines = source.read_text().splitlines()
@@ -927,7 +927,7 @@ for source in tx_sources:
         print(f"{number + 1}: {lines[number]!r}")
 
 headers = list(Path("build_dir").glob(
-    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/core.h"
+    "target-*/linux-*/mac80211-regular/backports-*/drivers/net/wireless/ath/ath11k/core.h"
 ))
 for header in headers:
     lines = header.read_text().splitlines()
@@ -969,7 +969,7 @@ for patch in sorted(source_subsys.glob("*.patch")):
         sys.exit(f"prepared mac80211 subsystem patch differs from repository source: {patch.name}")
 
 rx_sources = list(Path("build_dir").glob(
-    "target-*/linux-*/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
+    "target-*/linux-*/mac80211-regular/backports-*/drivers/net/wireless/ath/ath11k/dp_rx.c"
 ))
 if len(rx_sources) != 1:
     sys.exit(f"expected one prepared ath11k dp_rx.c, found {len(rx_sources)}")
@@ -1101,7 +1101,7 @@ if "ath11k_dp_tx_idr_has_room(ar->ab, tx_ring)" not in mac_source:
     sys.exit("ath11k TXQ scheduler does not pass the base pointer to the IDR capacity check")
 
 mac80211_sources = list(Path("build_dir").glob(
-    "target-*/linux-*/mac80211-*/backports-*/net/mac80211/tx.c"
+    "target-*/linux-*/mac80211-regular/backports-*/net/mac80211/tx.c"
 ))
 if len(mac80211_sources) != 1:
     sys.exit(f"expected one prepared mac80211 tx.c, found {len(mac80211_sources)}")

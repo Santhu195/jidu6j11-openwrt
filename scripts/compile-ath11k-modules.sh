@@ -70,7 +70,7 @@ vermagic_values = {}
 
 for module in expected_modules:
     matches = list(Path("build_dir").glob(
-        f"target-*/linux-*/mac80211-*/backports-*/{module_dir}/{module}"
+        f"target-*/linux-*/mac80211-regular/backports-*/{module_dir}/{module}"
     ))
     if len(matches) != 1 or not matches[0].is_file():
         sys.exit(f"expected exactly one compiled {module}, found {len(matches)}")
