@@ -1,5 +1,7 @@
 # New gaming branch — PR integration audit
 
+> **Historical snapshot (2026-12-11):** Superseded on newer commits — OpenWrt `main` now ships `0371` for PPE RX skb ownership (replacing closed PR #24191 / old `0366`), local EDMA TX stop/wake-race fix is `0372` on this branch (`9999` on `integrate/new-gaming-changes`), and the older `730-03` whole-GSO-aggregate patch and `731`/`cake-gso-profile` runtime switch have been removed. See `experiments/cake-mq/BACKLOG-OVERFLOW-V17-AUDIT.md` for the 2026-12-19 status.
+
 Date: 2026-12-11  
 Branch: `integrate/new-gaming-changes`  
 Base: `integrate/jidu6611-cake-27039`

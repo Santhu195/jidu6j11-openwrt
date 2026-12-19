@@ -77,3 +77,16 @@ The repository's shipped QoSmate defaults (495000/390000 kbit/s) are separate an
 6. On the JIDU6611, compare the candidate against the unchanged 450/290, RTT 65 ms live baseline under idle, saturated download, saturated upload and Moonlight/Quest 3 streaming. Record loaded RTT p50/p95/p99, jitter, loss, CAKE backlog/drops, CPU/softirq and streaming frame latency. Preserve packet steering, governor and IRQ affinity. Keep the candidate only if it does not worsen tail latency or introduce drops/stalls.
 
 Until those gates pass, no backlog-overflow patch is staged in the firmware and the production CAKE runtime remains unchanged.
+
+## Update — 2026-12-19 (`netdev` & `cake` list check)
+
+- **Backlog-overflow series (`v17` → `v18` → `v19`):** Both `v18` (2026-12-13) and `v19` (`[PATCH net-next v19 0/4] net/sched: cap the accounted backlog before it can wrap`) have now been posted on `cake@lists.bufferbloat.net`. `v19 4/4` resolves the flow post-admission and tags deferred segments with `QDISC_DROP_OVERLIMIT` so `sock_wfree()` avoids running under the active qdisc lock. Keep it **gated** until accepted upstream (still targets `net-next`, not Linux 6.18, and overlaps PR #27039's `730-03` `cake_hash()` path).
+- **CAKE per-packet-cost series (`v4`, `netdev/2026/12/19` #262/#265/#268/#274):**
+  - `1/4` (`730-00` shared `cake_mq` config reads): **Changes Requested (`pw-bot: cr`)** by Toke Høiland-Jørgensen — split separate fix and pass enqueue-time booleans like `advance_shaper`.
+  - `2/4` (`730-01` timer slack): minor comments (justify `1/8 target` / `100 us` bounds, drop redundant comment).
+  - `3/4` (`730-02` per-tin quantum dither): **`Acked-by: Toke Høiland-Jørgensen`**.
+  - `4/4` (`730-03` active-flow dissection skip): minor comment cleanup only.
+  - Cover-letter `v3` benchmark on IPQ807x AX3600 (320/168 Mbit/s PPPoE, `cake_mq` 4 queues) showed no measurable throughput/CPU/latency change beyond run-to-run noise; `730-00`'s main value is closing the `cake_mq_change()` race.
+- **CAKE autorate (`v2 1/2`, #290 / `728-01`):** **`Acked-by: Toke Høiland-Jørgensen`** (fixes `u64` underflow when ACK filter drops a longer SACK-bearing ACK right after window close).
+- **`net_sched` fix (`#301`):** `net_sched: do not defer qdisc_dequeue_drop() when root is not running` applied to `netdev/net.git` (`696879db2aba`); track for Linux `6.18.x` stable.
+- **OpenWrt PR #27039 ownership:** Local duplicate overlays `tree/.../652`, `654-01`, and `654-02` were removed so PR #27039 `v5` rebases and Linux `6.18.68+` native fraglist fixes do not trigger overlay collisions.

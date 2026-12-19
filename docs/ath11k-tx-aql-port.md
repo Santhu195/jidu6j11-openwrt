@@ -1,6 +1,6 @@
 # ath11k TX flow control, AQL and TXQ scheduler port
 
-Status: isolated experimental port staged; the first preflight exposed a missing 9731 dependency for 978. The dependency is now included; the corrected preflight is pending.
+Status: preflight and full six-profile build verified (run `50152506731`, release retention fixed in `acef253`); synced with `SahilB69/main` (`12a45a2`) and `mac80211-regular` scoping (`CONFIG_ALL_KMODS=y`). Router-side A/B testing remains pending.
 Branch: `experiment/ath11k-tx-aql-scheduler`
 Base: `experiment/ath11k-cpu-qcn9074-compile-check` at `91b267c33bdc9d9a347b26f6e9bcca93c16da71c`
 Upstream source: [OpenWrt PR #26075](https://github.com/openwrt/openwrt/pull/26075), head `a7552e07ab1cf03aa27b61510191a485e547a884`.

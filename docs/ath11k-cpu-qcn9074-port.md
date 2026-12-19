@@ -53,8 +53,8 @@ prepared backports 7.2 source. For the page-pool/buffer-table combination it
 checks ring-sized IDs, reserved ID 0, bounded lookup and return, free-ID
 exhaustion, array cleanup/reset under `bufs_lock`, and `kvfree()` only after the
 spinlock is released. It then verifies local page-fragment cache drain before
-page-pool destruction. The source/module checks follow OpenWrt's `mac80211-*/`
-variant directory in `build_dir`.
+page-pool destruction. The source/module checks target OpenWrt's `mac80211-regular/`
+variant directory in `build_dir` (required with `CONFIG_ALL_KMODS=y`, which also prepares `mac80211-smallbuffers/`).
 The prepared `ath11k_skb_rxcb` check requires exactly one `sta` pointer and one
 `sta_valid` flag in the pinned struct layout; the `9918` patch places them
 together instead of assuming the `eth_native` field from a different layout.
