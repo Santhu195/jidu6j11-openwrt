@@ -40,20 +40,26 @@ Unofficial OpenWrt snapshot builds for the Jio Router AX6000 (JIDU6J11). Not aff
 
 **Firmware profile:** $variant_label — $variant_description.
 
-| SKU | UART | Sysupgrade image | Size |
-|-----|------|------------------|------|
+| SKU | UART | Sysupgrade | Initramfs |
+|-----|------|------------|-----------|
 EOF
 
 for sku in $SKUS; do
   # Image names use the jidu<sku> form, e.g.
   # openwrt-qualcommbe-ipq95xx-jiorouter_ax6000-jidu6111-squashfs-sysupgrade.bin
-  f="$(find "$OUT" -maxdepth 1 -name "*-jidu${sku}-*sysupgrade*" | head -n1)"
-  if [ -n "$f" ]; then
-    size="$(du -h "$f" | cut -f1)"
-    echo "| $sku | ${UART[$sku]:-?} | \`$(basename "$f")\` | $size |"
+  sys_f="$(find "$OUT" -maxdepth 1 -name "*-jidu${sku}-*sysupgrade*" | head -n1)"
+  init_f="$(find "$OUT" -maxdepth 1 -name "*-jidu${sku}-*initramfs-uImage*" | head -n1)"
+  if [ -n "$sys_f" ]; then
+    sys_cell="\`$(basename "$sys_f")\` ($(du -h "$sys_f" | cut -f1))"
   else
-    echo "| $sku | ${UART[$sku]:-?} | _missing_ | - |"
+    sys_cell="_missing_"
   fi
+  if [ -n "$init_f" ]; then
+    init_cell="\`$(basename "$init_f")\` ($(du -h "$init_f" | cut -f1))"
+  else
+    init_cell="_missing_"
+  fi
+  echo "| $sku | ${UART[$sku]:-?} | $sys_cell | $init_cell |"
 done
 
 cat <<EOF

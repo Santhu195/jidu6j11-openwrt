@@ -470,6 +470,11 @@ if [ -d "$ROOT/files" ]; then
   echo "::endgroup::"
 fi
 
+if [ -n "${KMODS_URL:-}" ]; then
+  mkdir -p files/etc/apk/repositories.d
+  echo "$KMODS_URL" > files/etc/apk/repositories.d/kmods.list
+fi
+
 echo "::group::Config"
 if [ ! -f "$ROOT/config/base.diffconfig" ]; then
   echo "::error::config/base.diffconfig not found - commit it to the repo (see README)"

@@ -1,9 +1,10 @@
 # Git blob SHA-1 locks for RF calibration/regulatory/Wi-Fi files.
 # The 958 lazy-monitor patch is intentionally pinned after its reviewed RX-buffer-table compatibility rebase.
 # Active per-SKU BDFs refreshed from SahilB69/main 810cfc8 (PR #215-based 30 dBm board-data revision).
+# 99-enable-wifi refreshed from SahilB69/main 0630fb0 (async ath11k enable fix; paired with hotplug 20-enable-wifi).
 fe66cecd4f0962e0256f52d7bfd892da4c26e219  bdf/board-jiorouter_ax6000-jidu6j11.ipq9574
 f47a575903e89f12ec900026a6e66e5e6532a9e1  patches/ath11k/959-wifi-ath11k-present-fixed-merged-regulatory-domain.patch
-75c934f1ae7b2e44ab58d1bea4895eed604e477f  files/etc/uci-defaults/99-enable-wifi
+1cda7e1ad09e69534d1896527daa303f10088fe6  files/etc/uci-defaults/99-enable-wifi
 f377045498eb384da29b96e2712ecab23afbed5b  bdf/board-jiorouter_ax6000-jidu6j11.qcn9074
 791163e4cd5c45bd546d4d7bd8b8777f5f07bc80  bdf/board-jiorouter_ax6000-jidu6111.ipq9574
 cc9047515e824258e7013dd5264e64d32aead184  bdf/board-jiorouter_ax6000-jidu6111.qcn9074
