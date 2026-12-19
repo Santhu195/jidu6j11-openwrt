@@ -10,11 +10,12 @@ lanes. No ART, BDF, calibration, partition or Wi-Fi properties change.
 diff --git a/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi b/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
 --- a/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
 +++ b/target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi
-@@ -389,5 +389,7 @@
+@@ -371,6 +371,8 @@
  	flash@0 {
  		compatible = "spi-nand";
  		reg = <0>;
 +		spi-rx-bus-width = <4>;
 +		spi-tx-bus-width = <4>;
- 		#address-cells = <1>;
- 		#size-cells = <1>;
+ 		nand-ecc-engine = <&qpic_nand>;
+ 
+ 		partitions {

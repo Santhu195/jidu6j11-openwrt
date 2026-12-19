@@ -106,6 +106,7 @@ jobs:
     outputs:
       build: ${{ steps.check.outputs.build }}
       hash: ${{ steps.check.outputs.hash }}
+      tag: ${{ steps.check.outputs.tag }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -145,6 +146,11 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"
           fi
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          variant_suffix=""
+          if [ "$VARIANT" = "minimal" ]; then
+            variant_suffix="-minimal"
+          fi
+          echo "tag=snapshot-$(date -u +%Y%m%d)-$CAKE_MQ_STAGE$variant_suffix" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [preflight, check]
@@ -188,6 +194,8 @@ jobs:
           ccache-
 
     - name: Prepare tree
+      env:
+        KMODS_URL: https://santhu195.github.io/jidu6j11-openwrt/kmods/${{ needs.check.outputs.tag }}/packages.adb
       run: bash scripts/prepare.sh
 
     - name: Download sources
@@ -381,21 +389,61 @@ jobs:
         fi
         ls -lh out
 
+    - name: Publish kmods feed to gh-pages
+      env:
+        TAG: ${{ needs.check.outputs.tag }}
+      run: |
+        kmods_src="openwrt/bin/targets/$TARGET/$SUBTARGET/packages"
+        if [ ! -d "$kmods_src" ]; then
+          echo "::warning::No kmods directory found at $kmods_src; skipping gh-pages publish"
+          exit 0
+        fi
+
+        pages_dir="$(mktemp -d)"
+        cleanup() {
+          git worktree remove --force "$pages_dir" >/dev/null 2>&1 || rm -rf "$pages_dir"
+        }
+        trap cleanup EXIT
+
+        if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+          git fetch --depth 1 origin gh-pages
+          git worktree add --detach "$pages_dir" origin/gh-pages
+        else
+          git worktree add --detach "$pages_dir" HEAD
+          git -C "$pages_dir" checkout --orphan gh-pages
+          git -C "$pages_dir" rm -rf . >/dev/null 2>&1 || true
+          touch "$pages_dir/.nojekyll"
+        fi
+
+        git -C "$pages_dir" config user.name "github-actions[bot]"
+        git -C "$pages_dir" config user.email "github-actions[bot]@users.noreply.github.com"
+
+        rm -rf "$pages_dir/kmods/$TAG"
+        mkdir -p "$pages_dir/kmods/$TAG"
+        cp -a "$kmods_src/." "$pages_dir/kmods/$TAG/"
+
+        (
+          cd "$pages_dir"
+          ls -1d kmods/snapshot-* 2>/dev/null | sort -r | tail -n +"$((KEEP_RELEASES * 2 + 1))" | xargs -r rm -rf
+        )
+
+        git -C "$pages_dir" add .nojekyll kmods
+        if ! git -C "$pages_dir" diff --cached --quiet; then
+          git -C "$pages_dir" commit -m "Publish kmods for $TAG"
+          git -C "$pages_dir" push origin HEAD:refs/heads/gh-pages
+        fi
+
     - name: Publish release
       env:
         GH_TOKEN: ${{ github.token }}
         HASH: ${{ needs.check.outputs.hash }}
+        TAG: ${{ needs.check.outputs.tag }}
       run: |
         bash scripts/gen-release-notes.sh out > release-notes.md
         (cd out && sha256sum * > sha256sums)
 
-        variant_suffix=""
-        if [ "$VARIANT" = "minimal" ]; then
-          variant_suffix="-minimal"
-        fi
-        tag="snapshot-$(date -u +%Y%m%d)-$CAKE_MQ_STAGE$variant_suffix"
-        gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
-        gh release create "$tag" out/* \
+        gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+        gh release create "$TAG" out/* \
           --target "$GITHUB_SHA" \
           --title "Snapshot $(date -u +%Y-%m-%d) ($CAKE_MQ_STAGE, $VARIANT)" \
           --notes-file release-notes.md
