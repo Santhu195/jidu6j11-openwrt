@@ -213,8 +213,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 + * Return: true if an id is free.
   */
  bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,
--			       struct dp_tx_ring *tx_ring)
-+				       struct dp_tx_ring *tx_ring)
+ 				       struct dp_tx_ring *tx_ring)
  {
 -	return atomic_read(&tx_ring->num_txbuf) <
 -	       ab->dp.profile->tx_comp_ring_size - 1;
