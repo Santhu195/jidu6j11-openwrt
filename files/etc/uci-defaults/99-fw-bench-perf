@@ -1,0 +1,17 @@
+#!/bin/sh
+# 1. Set CPU governor to performance now and on every boot
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  [ -w "$g" ] && echo performance > "$g"
+done
+
+if ! grep -q "scaling_governor" /etc/rc.local 2>/dev/null; then
+  sed -i '/^exit 0/i for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do [ -w "$g" ] && echo performance > "$g"; done' /etc/rc.local
+fi
+
+# 2. Ensure fw-bench survives sysupgrade
+grep -q '^/etc/fw-bench$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/fw-bench' >> /etc/sysupgrade.conf
+grep -q '^/etc/profile.d/fw-bench.sh$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/profile.d/fw-bench.sh' >> /etc/sysupgrade.conf
+
+# 3. Ensure scripts are executable
+chmod +x /etc/fw-bench/*.sh 2>/dev/null
+exit 0
