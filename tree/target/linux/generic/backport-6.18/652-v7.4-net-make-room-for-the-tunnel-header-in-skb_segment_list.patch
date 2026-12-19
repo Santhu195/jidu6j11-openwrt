@@ -25,7 +25,7 @@ Signed-off-by: Paolo Abeni <pabeni@redhat.com>
 
 --- a/net/core/skbuff.c
 +++ b/net/core/skbuff.c
-@@ -4692,6 +4692,10 @@ struct sk_buff *skb_segment_list(struct
+@@ -4713,6 +4713,10 @@ struct sk_buff *skb_segment_list(struct
  			}
  		}
  
