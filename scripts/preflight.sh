@@ -136,6 +136,9 @@ for directory in (root / "patches/openwrt", root / "patches/packages",
                   root / "patches/qosmate", root / "patches/ath11k", root / "patches/subsys",
                   root / "tree/target/linux/qualcommbe/patches-6.18",
                   root / "tree/target/linux/generic/backport-6.18",
+                  root / "tree/target/linux/generic/hack-6.18",
+                  root / "tree/target/linux/generic/pending-6.18",
+                  root / "tree/package/network/services/hostapd/patches",
                   root / "experiments/cake-mq", root / "experiments/stability"):
     if not directory.exists():
         continue
@@ -347,6 +350,11 @@ required_ath11k = {
     "9811-wifi-ath11k-keep-a-lone-low-rate-PPDU-from-the-rate-given-to-mac80211.patch",
     "9812-wifi-ath11k-set-the-AQL-limits-of-a-station-from-its-PPDUs.patch",
     "984-wifi-ath11k-batch-TX-completion-frees-and-peer-lookups.patch",
+    "956-wifi-ath11k-require-unique-station-addresses-per-radio.patch",
+    "987-wifi-ath11k-replace-the-TX-buffer-IDR-with-a-table.patch",
+    "9906-wifi-ath11k-keep-the-RX-refill-ring-from-running-dry.patch",
+    "99091-wifi-ath11k-parse-each-TX-completion-into-a-cleared-status.patch",
+    "9911-wifi-ath11k-read-the-device-ring-pointers-only-when-they-are-needed.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -625,7 +633,7 @@ router_defaults = (root / "files/etc/uci-defaults/97-preserve-router-settings").
 if "network.globals.packet_steering='0'" not in router_defaults:
     sys.exit("packet steering must remain disabled")
 
-required_package_patches = {"0002-tailscale-upgrade-cleanup.patch"}
+required_package_patches = {"0002-tailscale-upgrade-cleanup.patch", "0003-tailscale-go-memory-controls.patch"}
 package_patch_dir = root / "patches/packages"
 missing_package_patches = sorted(name for name in required_package_patches if not (package_patch_dir / name).is_file())
 if missing_package_patches:
@@ -1078,11 +1086,14 @@ for token, source in (
 # completion ring length runtime-selected. Catch mismatches before compilation.
 if "DP_TX_IDR_SIZE" in dp_tx_source or "DP_TX_IDR_SIZE" in dp_header:
     sys.exit("prepared ath11k TX path still references removed DP_TX_IDR_SIZE")
-if "dp->profile->tx_comp_ring_size - 1, GFP_ATOMIC" not in dp_tx_source:
-    sys.exit("ath11k TX IDR allocator does not use the selected completion-ring profile")
-if ("bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab," not in dp_tx_source or
-        "ab->dp.profile->tx_comp_ring_size - 1" not in dp_tx_source):
-    sys.exit("ath11k TX admission check does not use the selected completion-ring profile")
+if "ath11k_dp_tx_bufs_init(struct ath11k_base *ab," not in dp_tx_source:
+    sys.exit("ath11k TX buffer table initializer is missing")
+if "ab->dp.profile->tx_comp_ring_size - 1" not in dp_tx_source:
+    sys.exit("ath11k TX buffer table does not use the selected completion-ring profile")
+if "bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab," not in dp_tx_source:
+    sys.exit("ath11k TX admission check signature mismatch")
+if "return data_race(tx_ring->num_free) != 0;" not in dp_tx_source:
+    sys.exit("ath11k TX admission check does not read the free-ID count")
 if "#define ATH11K_TX_COMPL_NEXT(ab, x)" not in dp_header:
     sys.exit("prepared ath11k completion macro signature differs from expected (ab, x) API")
 if "ATH11K_TX_COMPL_NEXT(ab, tx_ring->tx_status_tail)" not in dp_tx_source:
@@ -1172,6 +1183,7 @@ grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package rele
 grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
 grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
 grep -Fq 'service_stopped()' "$tailscale_init" || fail "Tailscale cleanup hook missing"
+grep -Fq 'GOMEMLIMIT="$gomemlimit"' "$tailscale_init" || fail "Tailscale Go memory controls missing"
 # Download only: verify source URLs and hashes without requiring build_dir host extractors.
 make package/feeds/packages/adguardhome/download -j1 V=s
 make package/feeds/packages/tailscale/download -j1 V=s

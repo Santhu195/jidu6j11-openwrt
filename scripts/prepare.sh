@@ -418,6 +418,13 @@ for p in "$ROOT"/patches/packages/*.patch; do
         exit 1
       fi
       ;;
+    0003-tailscale-go-memory-controls.patch)
+      tailscale_init="feeds/packages/net/tailscale/files/tailscale.init"
+      if grep -Fq 'GOMEMLIMIT="$gomemlimit"' "$tailscale_init"; then
+        echo "Tailscale Go memory controls already present; skip duplicate patch"
+        continue
+      fi
+      ;;
     0003-usteer-monitor-pcap-result-checks.patch)
       usteer_makefile="feeds/packages/net/usteer/Makefile"
       usteer_pcap_patch="feeds/packages/net/usteer/patches/100-monitor-check-pcap-results.patch"
