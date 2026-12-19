@@ -31,6 +31,8 @@ kmod-usb-net-ipheth
 adguardhome
 tailscale
 kmod-wireguard
+wireguard-tools
+luci-proto-wireguard
 kmod-tun
 
 # --- Netfilter / iptables compatibility modules ---
@@ -87,11 +89,15 @@ ca-bundle
 wpad-mbedtls
 
 # --- Diagnostics and tools ---
+irtt
+fping
+mtr-nojson
 htop
 nano
 curl
 iperf3
 etherwake
+# ethtool-full is the full ethtool provider; it conflicts with the tiny ethtool variant.
 ethtool-full
 tcpdump-mini
 iwinfo

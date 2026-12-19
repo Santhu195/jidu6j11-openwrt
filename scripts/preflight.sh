@@ -92,7 +92,7 @@ required = {
     "etherwake", "kmod-fs-ksmbd", "kmod-batman-adv", "batctl-default", "miniupnpd-nftables", "luci-app-upnp", "kmod-nat46",
     "kmod-nf-conntrack-netlink", "kmod-nft-compat", "kmod-ip6tables",
     "kmod-ipt-ipset", "kmod-ipt-core", "kmod-ipt-conntrack-extra", "kmod-ipt-ipopt",
-    "ethtool-full", "kmod-tcp-bbr", "kmod-sched",
+    "ethtool-full", "iperf3", "jq", "kmod-wireguard", "wireguard-tools", "luci-proto-wireguard", "irtt", "fping", "mtr-nojson", "kmod-tcp-bbr", "kmod-sched",
     "kmod-sched-core", "kmod-sched-cake", "kmod-ifb"
 }
 missing = sorted(required - set(selected))
@@ -735,7 +735,7 @@ grep -q '^CONFIG_TARGET_qualcommbe=y$' .config || fail "qualcommbe target not se
 grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config || fail "ipq95xx subtarget not selected"
 grep -Fxq 'CONFIG_TARGET_PER_DEVICE_ROOTFS=y' .config || fail "per-device rootfs is not enabled after defconfig"
 if [[ "$VARIANT" == "standard" ]]; then
-  for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
+  for pkg in adguardhome tailscale qosmate luci-app-qosmate etherwake kmod-fs-ksmbd kmod-batman-adv batctl-default miniupnpd-nftables luci-app-upnp kmod-nat46 kmod-nf-conntrack-netlink kmod-nft-compat kmod-ip6tables kmod-ipt-ipset kmod-ipt-core kmod-ipt-conntrack-extra kmod-ipt-ipopt ethtool-full iperf3 jq kmod-wireguard wireguard-tools luci-proto-wireguard irtt fping mtr-nojson kmod-tcp-bbr kmod-sched kmod-sched-core kmod-sched-cake kmod-ifb; do
     grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config || fail "required package unresolved in standard profile: ${pkg}"
   done
 else
