@@ -114,7 +114,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	struct hal_wbm_release_ring *tx_status;
 --- a/drivers/net/wireless/ath/ath11k/dp_tx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_tx.c
-@@ -79,34 +79,90 @@ enum hal_encrypt_type ath11k_dp_tx_get_e
+@@ -79,37 +79,90 @@ enum hal_encrypt_type ath11k_dp_tx_get_e
  	}
  }
  
@@ -196,12 +196,15 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  
  /**
   * ath11k_dp_tx_idr_has_room() - tell whether ath11k_dp_tx() can take a frame
+- * @ab: the device's selected datapath ring profile
 + * @ab: device context
   * @tx_ring: the ring the frame would go to first
   *
-- * ath11k_dp_tx() allocates the frame's MSDU id from the ring's idr, which
-- * holds ab->dp.profile->tx_comp_ring_size - 1 ids and frees one when the
-- * frame completes.
+- * ath11k_dp_tx() allocates the frame's MSDU id from the ring's IDR, which
+- * holds one fewer IDs than the selected TX completion ring and frees one
+- * when the frame completes. A
+- * caller that takes a frame from mac80211 only to have it refused for a full
+- * idr loses the frame, so it checks first.
 + * ath11k_dp_tx() takes the frame's MSDU id from the ring's free ids, sized by
 + * ab->dp.profile->tx_comp_ring_size - 1, and completion returns it. The count
 + * is read without tx_idr_lock: an id taken in between costs that one frame.
@@ -210,7 +213,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 + * Return: true if an id is free.
   */
  bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,
- 			       struct dp_tx_ring *tx_ring)
+-			       struct dp_tx_ring *tx_ring)
++				       struct dp_tx_ring *tx_ring)
  {
 -	return atomic_read(&tx_ring->num_txbuf) <
 -	       ab->dp.profile->tx_comp_ring_size - 1;
@@ -286,9 +290,9 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +++ b/drivers/net/wireless/ath/ath11k/dp_tx.h
 @@ -22,7 +22,9 @@ int ath11k_dp_tx_htt_h2t_ver_req_msg(str
  int ath11k_dp_tx(struct ath11k *ar, struct ath11k_vif *arvif,
- 		 struct ath11k_sta *arsta, struct sk_buff *skb, int held_ring);
+ 		 struct ath11k_sta *arsta, struct sk_buff *skb);
  bool ath11k_dp_tx_idr_has_room(struct ath11k_base *ab,
- 			       struct dp_tx_ring *tx_ring);
+ 				       struct dp_tx_ring *tx_ring);
 +int ath11k_dp_tx_bufs_init(struct ath11k_base *ab, struct dp_tx_ring *tx_ring);
 +void ath11k_dp_tx_bufs_free(struct dp_tx_ring *tx_ring);
  int ath11k_dp_tx_completion_handler(struct ath11k_base *ab, int ring_id,
