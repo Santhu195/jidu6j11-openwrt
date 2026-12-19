@@ -17,7 +17,9 @@ diff --git a/net/tailscale/files/tailscale.conf b/net/tailscale/files/tailscale.
  	option port '41641'
  	option state_file '/etc/tailscale/tailscaled.state'
  	# default to using nftables - change below to 'iptables' if still using iptables
- 	option fw_mode 'nftables'
+-	option fw_mode 'nftables'
+\ No newline at end of file
++	option fw_mode 'nftables'
 +	# Optional Go runtime controls; uncomment and adjust after measuring RAM and CPU.
 +	# The values below are examples, not defaults or recommendations for every device.
 +	# option gogc '50'
