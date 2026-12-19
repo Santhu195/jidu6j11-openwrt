@@ -37,22 +37,21 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 
 --- a/drivers/net/wireless/ath/ath11k/core.h
 +++ b/drivers/net/wireless/ath/ath11k/core.h
-@@ -983,6 +983,10 @@ struct ath11k_soc_dp_stats {
+@@ -983,5 +983,9 @@ struct ath11k_soc_dp_stats {
+ 	u32 reo_error[HAL_REO_DEST_RING_ERROR_CODE_MAX];
  	u32 hal_reo_error[DP_REO_DST_RING_MAX];
- 	/* MSDUs received on each REO2SW ring */
- 	u64 rx_ring_msdu[DP_REO_DST_RING_MAX];
 +	/* Times a replenish found the refill ring empty: the hardware had
 +	 * consumed every buffer the host had given it
 +	 */
 +	u32 rx_refill_empty[MAX_RADIOS];
- 	/*
- 	 * TCP batches the TCL segments, their segments, and batches that
- 	 * were segmented in software instead
+ 	struct ath11k_soc_dp_tx_err_stats tx_err;
+ 	struct ath11k_dp_ring_bp_stats bp_stats;
+ };
 --- a/drivers/net/wireless/ath/ath11k/debugfs.c
 +++ b/drivers/net/wireless/ath/ath11k/debugfs.c
-@@ -713,6 +713,13 @@ static ssize_t ath11k_debugfs_dump_soc_d
- 			 soc_stats->rx_ring_msdu[2],
- 			 soc_stats->rx_ring_msdu[3]);
+@@ -714,5 +714,12 @@ static ssize_t ath11k_debugfs_dump_soc_d
+ 			 "\nMisc Transmit Failures: %d\n",
+ 			 atomic_read(&soc_stats->tx_err.misc_fail));
  
 +	/* includes the fill at start */
 +	len += scnprintf(buf + len, size - len,
@@ -61,9 +60,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +			 soc_stats->rx_refill_empty[1],
 +			 soc_stats->rx_refill_empty[2]);
 +
- 	len += scnprintf(buf + len, size - len,
- 			 "TCP batches segmented by the TCL: %d, their segments: %d, segmented in software: %d, frames with fragments sent as scatter-gather: %d\n",
- 			 atomic_read(&soc_stats->tx_tso_batch),
+ 	/* Descriptors the hardware has not completed. */
+ 	len += scnprintf(buf + len, size - len, "\nPending Tx MSDUs:\n");
 --- a/drivers/net/wireless/ath/ath11k/dp.c
 +++ b/drivers/net/wireless/ath/ath11k/dp.c
 @@ -770,17 +770,45 @@ fail_desc_bank_free:
