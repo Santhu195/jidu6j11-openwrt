@@ -413,9 +413,10 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 35 imported files comprise the RX correctness/performance chain plus
-# TX charge cleanup, station-aware drop accounting, flow-control, AQL/TXQ
-# scheduling and batch peer lookup/free on TX completions.
+# The 40 imported files comprise the RX correctness/performance chain,
+# unique-STA check (956), TX charge cleanup, station-aware drop accounting,
+# flow-control, AQL/TXQ scheduling, batch peer lookup/free, TX buffer table (987),
+# RX refill ring guard (9906), cleared TX status (99091), and lazy ring reads (9911).
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
@@ -427,8 +428,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 35:
-    sys.exit(f"expected exactly 35 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 40:
+    sys.exit(f"expected exactly 40 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
