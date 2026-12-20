@@ -311,8 +311,8 @@ if "ath11k_dp_rxdma_mon_buf_ring_setup" not in lazy_monitor_patch:
     sys.exit("ath11k 958 lazy monitor-ring setup entry point is missing")
 
 rc_local = (root / "files/etc/rc.local").read_text()
-if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
-    sys.exit("rc.local must contain txcmpl_* affinity only")
+if any(token in rc_local for token in ("txcmpl_", "DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
+    sys.exit("rc.local must not override driver-owned EDMA/ath11k IRQ or RPS/XPS affinity")
 hotplug = (root / "files/etc/hotplug.d/net/30-wifi-rps").read_text()
 for token in ("phy*-ap*", "set_rx_rps", "set_device_xps", "ifb-wan", 'set_rx_rps "$INTERFACE" f',
               'set_rx_rps "$INTERFACE" 0', "0) mask=1", "1) mask=2", "2) mask=4", "3) mask=8"):
@@ -590,6 +590,7 @@ done
 edma_patch_dir="target/linux/qualcommbe/patches-6.18"
 [[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
 [[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-ppe-fix-freed-skb-reuse-in-rx-reaping.patch" ]] || fail "upstream OpenWrt 0371 PPE RX ownership fix missing"
+[[ -f "$edma_patch_dir/0372-net-ethernet-qualcomm-edma-spread-Tx-completion-ring-interrupts-over-cores.patch" ]] || fail "upstream OpenWrt 0372 EDMA Tx completion IRQ affinity fix missing"
 [[ -f "$edma_patch_dir/9999-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 9999 reserved-tail follow-up missing"
 jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
 grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"

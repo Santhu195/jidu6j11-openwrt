@@ -1,12 +1,6 @@
 #!/bin/sh
-sleep 15
 
-# Keep rc.local limited to EDMA TX completion IRQs.
-# QCN9074 DP-ring affinity is assigned by the ath11k driver (96975).
-i=0
-awk '/txcmpl_/ {gsub(":", "", $1); print $1}' /proc/interrupts | while read -r irq; do
-    printf '%x\n' $((1 << (i % 4))) > /proc/irq/"$irq"/smp_affinity
-    i=$((i + 1))
-done
+# EDMA Tx completion IRQ affinity is now set in-driver by upstream patch 0372
+# (openwrt/openwrt#27694). QCN9074 DP-ring affinity is assigned by ath11k (96975).
 
 exit 0
