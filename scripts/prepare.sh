@@ -302,19 +302,6 @@ printf 'PACKAGES_UPSTREAM_SHA=%s\n' "$PACKAGES_UPSTREAM_SHA" >> "$ROOT/build-inf
 for p in "$ROOT"/patches/packages/*.patch; do
   patch_name="$(basename "$p")"
   case "$patch_name" in
-    0001-adguardhome-1.0.2.patch)
-      adguard_makefile="feeds/packages/net/adguardhome/Makefile"
-      if grep -Fxq 'PKG_VERSION:=1.0.2' "$adguard_makefile" &&
-         grep -Fxq 'PKG_HASH:=9d50be5eec8527b6fe4cdb62f7e9a7329964698625056688cb2ab5daab6cc29b' "$adguard_makefile" &&
-         grep -Fxq 'FRONTEND_HASH:=aac615d53d86b821038937614b1746193fb1e7a92eb1a11943580476d9a16c92' "$adguard_makefile"; then
-        echo "AdGuard Home 1.0.2 already present; skip duplicate patch"
-        continue
-      fi
-      if ! grep -Fxq 'PKG_VERSION:=1.0.1' "$adguard_makefile"; then
-        echo "::error::Unexpected AdGuard Home feed version; review the 1.0.2 patch"
-        exit 1
-      fi
-      ;;
     0002-tailscale-upgrade-cleanup.patch)
       tailscale_makefile="feeds/packages/net/tailscale/Makefile"
       tailscale_init="feeds/packages/net/tailscale/files/tailscale.init"
