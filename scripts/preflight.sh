@@ -166,7 +166,7 @@ qc_dir = root / "tree/target/linux/qualcommbe/patches-6.18"
 qc_names = [p.name for p in qc_dir.glob("*.patch")]
 if any(name.startswith("0367-") for name in qc_names):
     sys.exit("local PPE RX skb-ownership patch duplicates OpenWrt main's upstream 0371 fix; keep the upstream patch only")
-for prefix in ("0363", "0364", "0365", "0372"):
+for prefix in ("0363", "0364", "0365", "9999"):
     matches = [name for name in qc_names if name.startswith(prefix)]
     if len(matches) != 1:
         sys.exit(f"expected exactly one Qualcomm patch with prefix {prefix}, found {matches}")
@@ -620,8 +620,8 @@ if "idr_lock" in added_lazy_monitor_lines or "idr_is_empty(" in added_lazy_monit
     sys.exit("ath11k 958 reintroduces IDR state removed by the RX-buffer-table conversion")
 
 rc_local = (root / "files/etc/rc.local").read_text()
-if "txcmpl_" not in rc_local or any(token in rc_local for token in ("DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
-    sys.exit("rc.local must contain txcmpl_* affinity only")
+if any(token in rc_local for token in ("txcmpl_", "DP_EXT_IRQ", "rps_cpus", "xps_cpus")):
+    sys.exit("rc.local must not override driver-owned EDMA/ath11k IRQ or RPS/XPS affinity")
 hotplug = (root / "files/etc/hotplug.d/net/30-wifi-rps").read_text()
 for token in ("phy*-ap*", "set_rx_rps", "set_device_xps", "ifb-wan", 'set_rx_rps "$INTERFACE" f',
               'set_rx_rps "$INTERFACE" 0', "0) mask=1", "1) mask=2", "2) mask=4", "3) mask=8"):
@@ -881,7 +881,8 @@ done
 edma_patch_dir="target/linux/qualcommbe/patches-6.18"
 [[ -f "$edma_patch_dir/0370-net-ethernet-qualcomm-edma-wake-the-Tx-queue-of-the-completed-ring.patch" ]] || fail "OpenWrt main EDMA 0370 prerequisite missing"
 [[ -f "$edma_patch_dir/0371-net-ethernet-qualcomm-ppe-fix-freed-skb-reuse-in-rx-reaping.patch" ]] || fail "OpenWrt main PPE RX skb-ownership fix missing"
-[[ -f "$edma_patch_dir/0372-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 0372 follow-up missing"
+[[ -f "$edma_patch_dir/0372-net-ethernet-qualcomm-edma-spread-Tx-completion-ring-interrupts-over-cores.patch" ]] || fail "upstream OpenWrt 0372 EDMA Tx completion IRQ affinity fix missing"
+[[ -f "$edma_patch_dir/9999-net-ethernet-qualcomm-edma-close-the-Tx-queue-stop-wake-races.patch" ]] || fail "local EDMA 9999 reserved-tail follow-up missing"
 [[ -f "$edma_patch_dir/0366-net-ethernet-qualcomm-ppe-prevent-tx-error-counter-underflow.patch" ]] || fail "upstream PPE TX-counter underflow fix missing"
 jidu_dts="target/linux/qualcommbe/dts/ipq9554-jiorouter-ax6000-jidu6j11.dtsi"
 grep -Fq 'spi-rx-bus-width = <4>;' "$jidu_dts" || fail "JIDU6J11 QPIC RX quad width missing"
