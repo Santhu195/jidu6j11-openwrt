@@ -95,6 +95,27 @@ for n in $EXTRA_PRS; do
     fi
 
     for path in "${conflicts[@]}"; do
+      if [ "$path" = "target/linux/generic/hack-6.18/650-netfilter-add-xt_FLOWOFFLOAD-target.patch" ]; then
+        python3 - "$path" <<'PY'
+import re, sys
+p = sys.argv[1]
+text = open(p, encoding="utf-8").read()
+pattern = re.compile(r"<<<<<<< [^\n]*\n(.*?)\n=======\n(.*?)\n>>>>>>> [^\n]*\n", re.S)
+matches = list(pattern.finditer(text))
+if len(matches) != 1:
+    sys.exit(f"expected exactly 1 hunk-offset conflict in {p}, found {len(matches)}")
+ours, theirs = matches[0].group(1), matches[0].group(2)
+norm = lambda s: re.sub(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", "@@ HUNK_OFFSETS_NORMALIZED @@", s, flags=re.M)
+if norm(ours) != norm(theirs):
+    sys.exit(f"conflict in {p} changes more than hunk offsets; refusing automatic resolution")
+resolved = text[:matches[0].start()] + ours + "\n" + text[matches[0].end():]
+open(p, "w", encoding="utf-8", newline="\n").write(resolved)
+print(f"Resolved single hunk-offset conflict in {p} (kept main offset and PR #27039 changes).")
+PY
+        git add -- "$path"
+        continue
+      fi
+
       case "$path" in
         target/linux/ath79/patches-6.18/900-unaligned_access_hacks.patch|target/linux/generic/hack-6.18/721-net-add-packet-mangeling.patch|target/linux/ipq40xx/patches-6.18/701-net-dsa-add-out-of-band-tagging-protocol.patch)
           ;;
