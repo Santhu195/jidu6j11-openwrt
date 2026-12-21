@@ -356,6 +356,11 @@ required_ath11k = {
     "99091-wifi-ath11k-parse-each-TX-completion-into-a-cleared-status.patch",
     "9911-wifi-ath11k-read-the-device-ring-pointers-only-when-they-are-needed.patch",
     "9928-wifi-ath11k-spread-the-DP-ring-interrupts-of-an-AHB-device-over-the-CPUs.patch",
+    "9521-wifi-ath11k-apply-the-160-MHz-NSS-ratio-to-the-radio.patch",
+    "9561-wifi-ath11k-initialise-the-CE-descriptor-waitqueue-once-per-device.patch",
+    "986-wifi-ath11k-push-TXQs-from-BH-work.patch",
+    "9904-wifi-ath11k-request-only-the-PPDU-stats-TLVs-it-reads.patch",
+    "9923-wifi-ath11k-wake-a-TXQ-without-an-atomic-when-its-push-is-pending.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -414,11 +419,12 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 41 imported files comprise the RX correctness/performance chain,
-# unique-STA check (956), TX charge cleanup, station-aware drop accounting,
-# flow-control, AQL/TXQ scheduling, batch peer lookup/free, TX buffer table (987),
-# RX refill ring guard (9906), cleared TX status (99091), lazy ring reads (9911),
-# and AHB DP-ring IRQ spreading (9928).
+# The 46 imported files comprise the RX correctness/performance chain,
+# unique-STA check (956), 160 MHz NSS ratio (9521), CE waitqueue init (9561),
+# TX charge cleanup, station-aware drop accounting, flow-control,
+# AQL/TXQ scheduling, BH TXQ push (986/9923), batch peer lookup/free,
+# TX buffer table (987), PPDU stats TLV filter (9904), RX refill ring guard (9906),
+# cleared TX status (99091), lazy ring reads (9911), and AHB DP-ring IRQ spreading (9928).
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
     "957-wifi-ath11k-use-private-page-frag-caches-for-rxdma.patch",
@@ -430,8 +436,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 41:
-    sys.exit(f"expected exactly 41 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 46:
+    sys.exit(f"expected exactly 46 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
