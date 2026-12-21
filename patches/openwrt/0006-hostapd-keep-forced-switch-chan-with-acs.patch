@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenWrt PR #26342 <noreply@github.com>
+Date: Sun, 20 Dec 2026 08:50:00 +0000
+Subject: [PATCH] hostapd: keep the forced ubus switch_chan channel with ACS
+
+Backport the ubus.c change from openwrt/openwrt#26342 so a forced
+switch_chan fallback restart keeps the requested channel instead of
+clearing it and re-running ACS (e.g., when switching to a DFS channel).
+---
+ package/network/services/hostapd/src/src/ap/ubus.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/package/network/services/hostapd/src/src/ap/ubus.c b/package/network/services/hostapd/src/src/ap/ubus.c
+--- a/package/network/services/hostapd/src/src/ap/ubus.c
++++ b/package/network/services/hostapd/src/src/ap/ubus.c
+@@ -1399,5 +1399,8 @@ static void switch_chan_fallback_cb(void *eloop_data, void *user_ctx)
+ 	struct hostapd_iface *iface = eloop_data;
+ 	struct hostapd_freq_params *freq_params = user_ctx;
+ 
++	/* keep the new channel through the restart, as CHAN_SWITCH does; on
++	 * an ACS radio the setup would otherwise clear it and run ACS */
++	iface->is_ch_switch_dfs = true;
+ 	hostapd_switch_channel_fallback(iface, freq_params);
+ }
