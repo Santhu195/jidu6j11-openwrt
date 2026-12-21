@@ -1,0 +1,49 @@
+From 2026122015353511921000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Beyonme Devnak <devnakx@gmail.com>
+Date: Sun, 20 Dec 2026 23:35:35 +0800
+Subject: [PATCH] net/sched: sch_cake: ensure cobalt waits a full interval
+ before first drop
+
+Fresh or idle CAKE flow buckets can trigger a premature drop or ECN mark
+on the second over-target packet without waiting for p->interval, due to
+two issues in COBALT:
+
+1. cobalt_vars_init() clears struct cobalt_vars with memset(), leaving
+   vars->rec_inv_sqrt set to 0 instead of inv_sqrt_cache[0] (~0U). With
+   vars->rec_inv_sqrt == 0 on a fresh bucket, cobalt_control() computes
+   now + 0 = now instead of now + p->interval.
+
+2. In cobalt_should_drop(), schedule is computed from the previous
+   vars->drop_next before the over_target && !vars->dropping branch
+   updates vars->drop_next, and is not recomputed afterwards. If the
+   bucket is fresh (drop_next == 0) or has been idle longer than
+   p->interval when an over-target packet arrives, schedule remains > 0
+   while count becomes 1 and reason stays SKB_NOT_DROPPED_YET, so the
+   activity timeout tail overwrites vars->drop_next back to now.
+
+Backported from netdev/2026/12/20/411 ([PATCH net v2]) onto Linux 6.18.
+
+Fixes: 046f6fd5daef ("sched: Add Common Applications Kept Enhanced (cake) qdisc")
+Signed-off-by: Beyonme Devnak <devnakx@gmail.com>
+---
+ net/sched/sch_cake.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+--- a/net/sched/sch_cake.c
++++ b/net/sched/sch_cake.c
+@@ -412,6 +412,7 @@
+ static void cobalt_vars_init(struct cobalt_vars *vars)
+ {
+ 	memset(vars, 0, sizeof(*vars));
++	vars->rec_inv_sqrt = inv_sqrt_cache[0];
+ }
+ 
+ /* CoDel control_law is t + interval/sqrt(count)
+@@ -525,6 +526,7 @@
+ 			vars->drop_next = cobalt_control(now,
+ 							 p->interval,
+ 							 vars->rec_inv_sqrt);
++			schedule = ktime_sub(now, vars->drop_next);
+ 		}
+ 		if (!vars->count)
+ 			vars->count = 1;

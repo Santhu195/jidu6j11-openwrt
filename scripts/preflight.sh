@@ -874,7 +874,11 @@ if "static bool cake_flow_active(" not in source:
     sys.exit("prepared sch_cake.c is missing PR #27039 730-03 active-flow lookup optimization")
 if "gso_whole" in source or "cake_gso_dequeue_whole" in source or "cake_split_head(" in source:
     sys.exit("prepared sch_cake.c unexpectedly contains removed 730-03 whole-aggregate split lifecycle")
-print("PR #27039 730-03 active-flow optimisation is present; dropped whole-GSO-aggregate lifecycle symbols are absent.")
+if "vars->rec_inv_sqrt = inv_sqrt_cache[0];" not in source:
+    sys.exit("prepared sch_cake.c is missing COBALT v2 rec_inv_sqrt initialization (patch 735)")
+if "cobalt_control(now,\n\t\t\t\t\t\t\t p->interval,\n\t\t\t\t\t\t\t vars->rec_inv_sqrt);\n\t\t\tschedule = ktime_sub(now, vars->drop_next);" not in source:
+    sys.exit("prepared sch_cake.c is missing COBALT v2 schedule recomputation (patch 735)")
+print("PR #27039 730-03 active-flow optimisation and COBALT v2 premature-drop fix (735) verified.")
 PY
 kernel_config_fragment="target/linux/qualcommbe/config-6.18"
 for symbol in CONFIG_ARM64_ERRATUM_858921 CONFIG_ARM_ARCH_TIMER_OOL_WORKAROUND; do
