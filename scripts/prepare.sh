@@ -382,7 +382,7 @@ echo "::endgroup::"
 mkdir -p "$ROOT/cache/dl" "$ROOT/cache/ccache"
 ln -sfn "$ROOT/cache/dl" dl
 ln -sfn "$ROOT/cache/ccache" .ccache
-echo "max_size = 3.0G" > "$ROOT/cache/ccache/ccache.conf"
+echo "max_size = 5.0G" > "$ROOT/cache/ccache/ccache.conf"
 
 echo "::group::Feeds"
 cp feeds.conf.default feeds.conf
@@ -505,12 +505,18 @@ CONFIG_CCACHE=y
 CONFIG_VERSION_DIST="OpenWrt (unofficial)"
 EOF
 
+if [[ "${ALL_KMODS:-false}" == "true" ]]; then
+  echo "CONFIG_ALL_KMODS=y" >> .config
+  echo "ALL_KMODS=true: building all kernel module packages."
+else
+  echo "ALL_KMODS=false: building only kernel modules selected by the firmware profile."
+fi
+
 # OpenWrt exposes the GDB setting only when TOOLCHAINOPTS is enabled.
 # Otherwise GDB is a hidden symbol whose default is y for an in-tree toolchain,
 # so defconfig discards a bare "# CONFIG_GDB is not set". Expose the options
-# menu only for the compile-only validation path, then disable GDB explicitly.
-# The normal firmware configuration keeps OpenWrt's untouched defaults.
-if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+# menu for compile-only validation and CI firmware builds, then disable GDB.
+if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" || "${DISABLE_TOOLCHAIN_GDB:-false}" == "true" ]]; then
   echo "CONFIG_TOOLCHAINOPTS=y" >> .config
   echo "# CONFIG_GDB is not set" >> .config
   echo "Compile-only validation: target GDB disabled (not required for modules)."
@@ -518,7 +524,7 @@ fi
 
 make defconfig
 
-if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" ]]; then
+if [[ "${ATH11K_COMPILE_ONLY:-false}" == "true" || "${DISABLE_TOOLCHAIN_GDB:-false}" == "true" ]]; then
   grep -Fxq 'CONFIG_TOOLCHAINOPTS=y' .config || {
     echo "::error::Compile-only validation did not retain TOOLCHAINOPTS"
     exit 1

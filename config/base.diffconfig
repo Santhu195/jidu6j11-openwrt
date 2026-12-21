@@ -15,8 +15,8 @@ CONFIG_TARGET_DEVICE_qualcommbe_ipq95xx_DEVICE_jiorouter_ax6000-jidu6711=y
 CONFIG_TARGET_DEVICE_qualcommbe_ipq95xx_DEVICE_jiorouter_ax6000-jidu6811=y
 CONFIG_TARGET_DEVICE_qualcommbe_ipq95xx_DEVICE_jiorouter_ax6000-jidu6911=y
 
-# Build all kernel module packages so kmods can be installed offline/from release tarballs
-CONFIG_ALL_KMODS=y
+# Optional: pass workflow_dispatch input all_kmods=true (env ALL_KMODS=true)
+# to build all kernel module packages instead of only selected firmware kmods.
 
 # Common packages baked into every image
 CONFIG_PACKAGE_luci=y

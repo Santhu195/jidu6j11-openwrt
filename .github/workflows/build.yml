@@ -25,6 +25,10 @@ on:
         description: "Compile QCN9074 ath11k/PCI/AHB modules after preflight; do not build firmware images"
         type: boolean
         default: false
+      all_kmods:
+        description: "Build all kernel module packages (CONFIG_ALL_KMODS=y; much slower)"
+        type: boolean
+        default: false
       variant:
         description: "Firmware package profile; standard is the normal full-featured image"
         type: choice
@@ -62,6 +66,8 @@ jobs:
     timeout-minutes: 180
     env:
       VARIANT: ${{ inputs.variant || 'standard' }}
+      ALL_KMODS: ${{ inputs.all_kmods || 'false' }}
+      DISABLE_TOOLCHAIN_GDB: "true"
       ATH11K_COMPILE_ONLY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[ath11k-compile]')) || (github.event_name == 'workflow_dispatch' && inputs.compile_ath11k) }}
     steps:
       - name: Checkout repository
@@ -75,6 +81,7 @@ jobs:
             unzip zlib1g-dev file wget libelf-dev ccache tree zstd
 
       - name: Restore latest OpenWrt download cache for preflight
+        id: restore-dl
         uses: actions/cache/restore@v4
         with:
           path: cache/dl
@@ -83,6 +90,7 @@ jobs:
             openwrt-dl-
 
       - name: Restore compiler cache for preflight host tools
+        if: env.ATH11K_COMPILE_ONLY == 'true'
         uses: actions/cache/restore@v4
         with:
           path: cache/ccache
@@ -108,14 +116,14 @@ jobs:
         run: bash scripts/compile-ath11k-modules.sh
 
       - name: Save OpenWrt download cache after preflight
-        if: always()
+        if: always() && (env.ATH11K_COMPILE_ONLY == 'true' || steps.restore-dl.outputs.cache-matched-key == '')
         uses: actions/cache/save@v4
         with:
           path: cache/dl
           key: openwrt-dl-${{ github.run_id }}-preflight
 
       - name: Save compiler cache after preflight
-        if: always()
+        if: always() && env.ATH11K_COMPILE_ONLY == 'true' && steps.compile-modules.outcome != 'skipped'
         uses: actions/cache/save@v4
         with:
           path: cache/ccache
@@ -133,6 +141,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VARIANT: ${{ inputs.variant || 'standard' }}
+      ALL_KMODS: ${{ inputs.all_kmods || 'false' }}
+      DISABLE_TOOLCHAIN_GDB: "true"
     outputs:
       build: ${{ steps.check.outputs.build }}
       hash: ${{ steps.check.outputs.hash }}
@@ -196,6 +206,8 @@ jobs:
     timeout-minutes: 350
     env:
       VARIANT: ${{ inputs.variant || 'standard' }}
+      ALL_KMODS: ${{ inputs.all_kmods || 'false' }}
+      DISABLE_TOOLCHAIN_GDB: "true"
 
     steps:
     - name: Checkout Code
@@ -230,6 +242,14 @@ jobs:
         restore-keys: |
           ccache-
 
+    - name: Restore OpenWrt host and IPQ95xx toolchain build cache
+      uses: actions/cache/restore@v4
+      with:
+        path: cache/openwrt-build-cache
+        key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-${{ github.run_id }}
+        restore-keys: |
+          openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-
+
     - name: Prepare tree
       env:
         KMODS_URL: https://santhu195.github.io/jidu6j11-openwrt/kmods/${{ needs.check.outputs.tag }}/packages.adb
@@ -237,7 +257,7 @@ jobs:
 
     - name: Download sources
       working-directory: openwrt
-      run: make download -j8
+      run: make download -j16
 
     - name: Calculate resource-aware build parallelism
       id: build-jobs
@@ -332,6 +352,13 @@ jobs:
         path: cache/ccache
         key: ccache-${{ github.run_id }}
 
+    - name: Save OpenWrt host and IPQ95xx toolchain build cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: cache/openwrt-build-cache
+        key: openwrt-build-${{ runner.os }}-ipq95xx-gcc15.3.0-v2-${{ github.run_id }}
+
     - name: Build Summary
       if: always()
       run: |
@@ -387,7 +414,7 @@ jobs:
         echo "  📊 ccache Stats"
         echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         if test -x staging_dir/host/bin/ccache; then
-          staging_dir/host/bin/ccache --show-stats
+          CCACHE_DIR="$PWD/../cache/ccache" staging_dir/host/bin/ccache --show-stats
         else
           echo "::warning::OpenWrt ccache binary is unavailable; skipping stats because host-tool installation did not complete"
         fi
