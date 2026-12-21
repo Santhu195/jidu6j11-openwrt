@@ -49,7 +49,7 @@ permissions:
 env:
   OPENWRT_REPO: https://github.com/openwrt/openwrt.git
   OPENWRT_BRANCH: main
-  PR_NUMBER: "26498" # upstream PR with the device support; set to "" once merged
+  PR_NUMBER: "" # PR #26498 merged into OpenWrt main (cc279f0e60)
   EXTRA_PRS: "27039 27480" # PR #27039 networking series; PR #27480 lazy ath11k RXDMA monitor buffers
   TARGET: qualcommbe
   SUBTARGET: ipq95xx
