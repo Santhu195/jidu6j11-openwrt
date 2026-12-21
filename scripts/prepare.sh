@@ -31,6 +31,25 @@ echo "::group::Clone OpenWrt"
 rm -rf openwrt
 git clone --branch "$OPENWRT_BRANCH" "$OPENWRT_REPO" openwrt
 cd openwrt
+
+# Reuse the expensive host tools and IPQ95xx GCC toolchain between CI runs.
+BUILD_CACHE_ROOT="$ROOT/cache/openwrt-build-cache"
+TOOLCHAIN_CACHE_SUFFIX="aarch64_cortex-a53_gcc-15.3.0_musl"
+mkdir -p "$BUILD_CACHE_ROOT"
+for relative_path in \
+  "staging_dir/host" \
+  "build_dir/host" \
+  "staging_dir/toolchain-$TOOLCHAIN_CACHE_SUFFIX" \
+  "build_dir/toolchain-$TOOLCHAIN_CACHE_SUFFIX"; do
+  cached_path="$BUILD_CACHE_ROOT/$relative_path"
+  checkout_path="$ROOT/openwrt/$relative_path"
+  mkdir -p "$cached_path" "$(dirname "$checkout_path")"
+  if [[ -e "$checkout_path" || -L "$checkout_path" ]]; then
+    rm -rf "$checkout_path"
+  fi
+  ln -s "$cached_path" "$checkout_path"
+done
+echo "Attached persistent OpenWrt host/toolchain cache (GCC 15.3.0, IPQ95xx)."
 UPSTREAM_SHA="$(git rev-parse HEAD)"
 PR_SHA=""
 if [ -n "$PR_NUMBER" ]; then
@@ -283,7 +302,7 @@ echo "::endgroup::"
 mkdir -p "$ROOT/cache/dl" "$ROOT/cache/ccache"
 ln -sfn "$ROOT/cache/dl" dl
 ln -sfn "$ROOT/cache/ccache" .ccache
-echo "max_size = 3.0G" > "$ROOT/cache/ccache/ccache.conf"
+echo "max_size = 5.0G" > "$ROOT/cache/ccache/ccache.conf"
 
 echo "::group::Feeds"
 cp feeds.conf.default feeds.conf
@@ -399,7 +418,31 @@ CONFIG_CCACHE=y
 CONFIG_VERSION_DIST="OpenWrt (unofficial)"
 EOF
 
+if [[ "${ALL_KMODS:-false}" == "true" ]]; then
+  echo "CONFIG_ALL_KMODS=y" >> .config
+  echo "ALL_KMODS=true: building all kernel module packages."
+else
+  echo "ALL_KMODS=false: building only kernel modules selected by the firmware profile."
+fi
+
+if [[ "${DISABLE_TOOLCHAIN_GDB:-false}" == "true" ]]; then
+  echo "CONFIG_TOOLCHAINOPTS=y" >> .config
+  echo "# CONFIG_GDB is not set" >> .config
+  echo "CI build optimization: target GDB disabled."
+fi
+
 make defconfig
+
+if [[ "${DISABLE_TOOLCHAIN_GDB:-false}" == "true" ]]; then
+  grep -Fxq 'CONFIG_TOOLCHAINOPTS=y' .config || {
+    echo "::error::CI build optimization did not retain TOOLCHAINOPTS"
+    exit 1
+  }
+  grep -Fxq '# CONFIG_GDB is not set' .config || {
+    echo "::error::CI build optimization unexpectedly enabled target GDB"
+    exit 1
+  }
+fi
 
 # These settings must survive Kconfig resolution; otherwise an empty cache
 # directory could be saved while OpenWrt silently compiles without ccache.
