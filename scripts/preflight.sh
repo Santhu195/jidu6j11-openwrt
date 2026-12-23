@@ -194,15 +194,16 @@ stage_script = (root / "scripts/apply-cake-mq-stage.sh").read_text()
 required_pr_names = {
     "701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch",
     "701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch",
-    "707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch",
-    "708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
-    "709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
     "710-net-sched-sch_cake-configure-sync_time-via-debugfs.patch",
     "728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch",
     "728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch",
+    "730-00-net-sched-sch_cake-annotate-the-reads-of-the-shared-cake_mq-config.patch",
     "730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch",
     "730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch",
     "730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch",
+    "730-04-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch",
+    "730-05-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch",
+    "730-06-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch",
 }
 missing_pr_names = sorted(name for name in required_pr_names if name not in stage_script)
 if missing_pr_names:
