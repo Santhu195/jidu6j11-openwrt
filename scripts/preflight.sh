@@ -359,7 +359,7 @@ required_ath11k = {
     "9904-wifi-ath11k-request-only-the-PPDU-stats-TLVs-it-reads.patch",
     "9923-wifi-ath11k-wake-a-TXQ-without-an-atomic-when-its-push-is-pending.patch",
     "9871-wifi-ath11k-fill-the-TCL-ring-once-per-dequeue-run.patch",
-    "9905-wifi-ath11k-route-control-frames-to-their-own-RX-ring.patch",
+    "99061-wifi-ath11k-route-control-frames-to-their-own-RX-ring.patch",
     "99201-wifi-ath11k-hand-the-CPU-only-the-part-of-a-REO-buffer-the-device-wrote.patch",
     "9922-wifi-ath11k-give-the-refill-buffers-their-ids-a-chunk-at-a-time.patch",
     "99702-wifi-ath11k-report-the-channel-access-delay.patch",
@@ -429,7 +429,7 @@ for token in (
 # TX charge cleanup, station-aware drop accounting, flow-control,
 # AQL/TXQ scheduling, BH TXQ push (986/9923), batched TCL ring fill (9871),
 # batch peer lookup/free, TX buffer table (987), PPDU stats TLV filter (9904),
-# control-frame RX ring (9905), RX refill ring guard & chunk IDs (9906/9922),
+# control-frame RX ring (99061), RX refill ring guard & chunk IDs (9906/9922),
 # partial REO DMA sync (99201), cleared TX status (99091), lazy ring reads (9911),
 # AHB DP-ring IRQ spreading (9928), latency/drop telemetry (99702/99703/99707),
 # and thermal VO/VI protection (99805).
