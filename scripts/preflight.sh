@@ -598,7 +598,7 @@ step "Apply ath11k/mac80211 patches without compiling the package"
 # Package prepare applies the full upstream and custom Wi-Fi patch series.
 make package/kernel/mac80211/prepare -j"${PREFLIGHT_JOBS}" V=s
 mac80211_makefile="package/kernel/mac80211/Makefile"
-grep -Fxq 'PKG_RELEASE:=23' "$mac80211_makefile" || fail "OpenWrt PR #27480 mac80211 PKG_RELEASE bump is missing"
+grep -Eq '^PKG_RELEASE:=(2[3-9]|[3-9][0-9])$' "$mac80211_makefile" || fail "OpenWrt PR #27480 mac80211 PKG_RELEASE (>=23) missing"
 mac80211_lazy_patch="package/kernel/mac80211/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
 cmp -s "$ROOT/patches/ath11k/958-wifi-ath11k-allocate-rxdma-monitor-buffers-lazily.patch" "$mac80211_lazy_patch" || fail "prepared ath11k 958 does not exactly match the protected local patch"
 endstep
