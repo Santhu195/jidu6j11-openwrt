@@ -71,9 +71,49 @@ for n in $EXTRA_PRS; do
   git fetch origin "pull/$n/head"
   sha="$(git rev-parse FETCH_HEAD)"
   if ! git merge --no-edit FETCH_HEAD; then
-    if [ "$n" != "27039" ]; then
+    if [ "$n" != "27039" ] && [ "$n" != "27480" ]; then
       echo "::error::Extra OpenWrt PR #$n has merge conflicts; no automatic resolution is defined"
       exit 1
+    fi
+
+    if [ "$n" = "27480" ]; then
+      mapfile -t conflicts < <(git diff --name-only --diff-filter=U)
+      if [ "${#conflicts[@]}" -eq 0 ]; then
+        echo "::error::PR #27480 merge failed without identifiable conflict files"
+        exit 1
+      fi
+      for path in "${conflicts[@]}"; do
+        if [ "$path" != "package/kernel/mac80211/Makefile" ]; then
+          echo "::error::Unexpected PR #27480 merge conflict: $path"
+          exit 1
+        fi
+        python3 - "$path" <<'PY'
+import re, sys
+p = sys.argv[1]
+text = open(p, encoding="utf-8").read()
+pattern = re.compile(r"<<<<<<< [^\n]*\n(.*?)\n=======\n(.*?)\n>>>>>>> [^\n]*\n", re.S)
+matches = list(pattern.finditer(text))
+if len(matches) != 1:
+    sys.exit(f"expected exactly 1 PKG_RELEASE conflict in {p}, found {len(matches)}")
+ours, theirs = matches[0].group(1), matches[0].group(2)
+m_ours = re.fullmatch(r"PKG_RELEASE:=(\d+)", ours.strip())
+m_theirs = re.fullmatch(r"PKG_RELEASE:=(\d+)", theirs.strip())
+if not (m_ours and m_theirs):
+    sys.exit(f"conflict in {p} is not a pure PKG_RELEASE bump; refusing automatic resolution")
+resolved_rel = max(int(m_ours.group(1)), int(m_theirs.group(1)))
+resolved = text[:matches[0].start()] + f"PKG_RELEASE:={resolved_rel}\n" + text[matches[0].end():]
+open(p, "w", encoding="utf-8", newline="\n").write(resolved)
+print(f"Resolved single PKG_RELEASE conflict in {p} (kept {resolved_rel} over {min(int(m_ours.group(1)), int(m_theirs.group(1)))}).")
+PY
+        git add -- "$path"
+      done
+      if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+        echo "::error::Unresolved merge conflicts remain after PR #27480 PKG_RELEASE resolution"
+        exit 1
+      fi
+      git commit --no-edit
+      EXTRA_PR_SHAS="$EXTRA_PR_SHAS $n:$sha"
+      continue
     fi
 
     # PR #27039's branch is based on an older OpenWrt main revision. These
@@ -177,11 +217,11 @@ if [[ ! -f "$mac80211_makefile" ]]; then
 fi
 mac80211_release_count="$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile" || true)"
 mac80211_release="$(sed -n 's/^PKG_RELEASE:=//p' "$mac80211_makefile")"
-if [[ "$mac80211_release_count" != "1" || "$mac80211_release" != "23" ]]; then
-  echo "::error::Expected exactly one mac80211 PKG_RELEASE:=23 after PR #27480; found count=$mac80211_release_count value=$mac80211_release"
+if [[ "$mac80211_release_count" != "1" || ( "$mac80211_release" != "23" && "$mac80211_release" != "24" ) ]]; then
+  echo "::error::Expected exactly one mac80211 PKG_RELEASE:=23 or 24 after PR #27480; found count=$mac80211_release_count value=$mac80211_release"
   exit 1
 fi
-sed -i 's/^PKG_RELEASE:=23$/PKG_RELEASE:=25/' "$mac80211_makefile"
+sed -i -E 's/^PKG_RELEASE:=(23|24)$/PKG_RELEASE:=25/' "$mac80211_makefile"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || {
   echo "::error::mac80211 release field became ambiguous after bump"
   exit 1
