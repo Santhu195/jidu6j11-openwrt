@@ -51,7 +51,6 @@ a buffer not from the pool is unmapped in the direction it was mapped.
  	bool is_first_msdu;
  	bool is_last_msdu;
  	bool is_continuation;
- 
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
 @@ -286,6 +286,8 @@ struct ath11k_pdev_dp {
