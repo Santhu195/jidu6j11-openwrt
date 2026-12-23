@@ -245,15 +245,11 @@ patch_check = subprocess.run(["git", "apply", "--numstat",
 if patch_check.returncode:
     sys.exit("malformed retained 730-04 patch: " + patch_check.stderr.strip())
 
-expected_gso = {
-    "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch",
-    "438-02-v7.4-spi-spi-qpic-snand-add-quad-mode-support.patch",
-    "438-03-v7.4-spi-spi-qpic-snand-Handle-Macronix-quad-read-opcode-0x6b.patch",
-}
+expected_gso = set()
 gso_dir = root / "tree/target/linux/generic/backport-6.18"
-present_gso = {p.name for p in gso_dir.glob("*.patch")}
+present_gso = {p.name for p in gso_dir.glob("*.patch")} if gso_dir.exists() else set()
 if present_gso != expected_gso:
-    sys.exit("Generic backport overlay must contain only reviewed QPIC 438 fixes (652 comes from PR #27039; 654-01/02 are in Linux 6.18.68+)")
+    sys.exit("Generic backport overlay must be empty (QPIC 438-01..03 merged upstream in 7200505f03; 652 comes from PR #27039; 654-01/02 are in Linux 6.18.68+)")
 if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
@@ -610,8 +606,8 @@ step "Verify AdGuard Home and Tailscale feed sources"
 adguard_makefile="package/feeds/packages/adguardhome/Makefile"
 tailscale_makefile="package/feeds/packages/tailscale/Makefile"
 tailscale_init="package/feeds/packages/tailscale/files/tailscale.init"
-grep -Fxq 'PKG_VERSION:=1.0.2' "$adguard_makefile" || fail "AdGuard Home 1.0.2 backport missing"
-grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.4"
+grep -Fxq 'PKG_VERSION:=1.0.3' "$adguard_makefile" || fail "AdGuard Home 1.0.3 missing in packages feed"
+grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.5"
 grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package release bump missing"
 grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
 grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
