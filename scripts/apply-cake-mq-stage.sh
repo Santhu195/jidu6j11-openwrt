@@ -19,15 +19,16 @@ STAGE="${CAKE_MQ_STAGE:-cake-707}"
 required_patches=(
   "target/linux/generic/backport-6.18/701-04-v7.4-net-sched-sch_cake-use-rcu_dereference_bh-in-the-cak.patch"
   "target/linux/generic/backport-6.18/701-05-v7.5-net-sched-sch_cake-fix-unintended-tin-override-with-.patch"
-  "target/linux/generic/hack-6.18/707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
-  "target/linux/generic/hack-6.18/708-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch"
-  "target/linux/generic/hack-6.18/709-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"
   "target/linux/generic/hack-6.18/710-net-sched-sch_cake-configure-sync_time-via-debugfs.patch"
   "target/linux/generic/pending-6.18/728-01-net-sched-sch_cake-count-the-arriving-packet-in-the-autorate-window.patch"
   "target/linux/generic/pending-6.18/728-02-net-sched-sch_cake-charge-an-SCTP-GSO-packet-by-its-own-segments.patch"
+  "target/linux/generic/pending-6.18/730-00-net-sched-sch_cake-annotate-the-reads-of-the-shared-cake_mq-config.patch"
   "target/linux/generic/pending-6.18/730-01-net-sched-sch_cake-give-the-shaper-timer-slack.patch"
   "target/linux/generic/pending-6.18/730-02-net-sched-sch_cake-dither-the-flow-quantum-from-a-per-tin-generator.patch"
   "target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"
+  "target/linux/generic/pending-6.18/730-04-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
+  "target/linux/generic/pending-6.18/730-05-net-sched-sch_cake-form-the-nat-hash-of-a-plain-IPv4-packet-without-the-dissection.patch"
+  "target/linux/generic/pending-6.18/730-06-net-sched-sch_cake-answer-the-dequeue-after-an-enqueue-while-the-shaper-holds-back.patch"
 )
 
 for relative_path in "${required_patches[@]}"; do
@@ -67,14 +68,14 @@ grep -Fq "cparams.target >> 3" "$timer_patch" || {
   exit 1
 }
 
-# Protect the reviewed 707 fixes for non-zero initial weights and bounded scans.
-cake_mq_patch="$OPENWRT/target/linux/generic/hack-6.18/707-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
+# Protect the reviewed 730-04 (formerly 707) fixes for non-zero initial weights and bounded scans.
+cake_mq_patch="$OPENWRT/target/linux/generic/pending-6.18/730-04-net-sched-sch_cake-share-the-cake_mq-rate-by-backlog-and-flow-weight.patch"
 grep -Fq "mq_flow_weight = CAKE_MQ_FLOW_WEIGHT" "$cake_mq_patch" || {
-  echo "::error::PR #27039 707 is missing non-zero flow-weight initialization"
+  echo "::error::PR #27039 730-04 is missing non-zero flow-weight initialization"
   exit 1
 }
 grep -Fq "CAKE_MQ_HOSTS_FLOWS" "$cake_mq_patch" || {
-  echo "::error::PR #27039 707 is missing the bounded host-scan budget"
+  echo "::error::PR #27039 730-04 is missing the bounded host-scan budget"
   exit 1
 }
 active_flow_patch="$OPENWRT/target/linux/generic/pending-6.18/730-03-net-sched-sch_cake-skip-the-dissection-for-a-packet-of-an-active-flow.patch"
