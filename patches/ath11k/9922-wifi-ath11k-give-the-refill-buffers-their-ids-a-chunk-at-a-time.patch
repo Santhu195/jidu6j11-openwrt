@@ -31,7 +31,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -451,12 +451,65 @@ static struct sk_buff *ath11k_dp_rx_pp_a
+@@ -451,12 +451,68 @@ static struct sk_buff *ath11k_dp_rx_pp_a
  	return skb;
  }
  
@@ -55,13 +55,16 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +		return skb;
 +	}
 +
-+	skb = dev_alloc_skb(DP_RX_BUFFER_SIZE + DP_RX_BUFFER_ALIGN_SIZE);
++	skb = ath11k_dp_rx_alloc_skb(rx_ring, DP_RX_BUFFER_SIZE +
++				     DP_RX_BUFFER_ALIGN_SIZE);
 +	if (!skb)
 +		return NULL;
 +
-+	if (!IS_ALIGNED((unsigned long)skb->data, DP_RX_BUFFER_ALIGN_SIZE))
-+		skb_pull(skb, PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
-+			      skb->data);
++	if (!IS_ALIGNED((unsigned long)skb->data, DP_RX_BUFFER_ALIGN_SIZE)) {
++		skb_reserve(skb,
++			    PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
++			    skb->data);
++	}
 +
 +	*paddr = dma_map_single(ab->dev, skb->data,
 +				skb->len + skb_tailroom(skb), DMA_FROM_DEVICE);
@@ -97,7 +100,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	struct hal_srng *srng;
  	u32 *desc;
  	struct sk_buff *skb;
-@@ -492,73 +545,59 @@ int ath11k_dp_rxbufs_replenish(struct at
+@@ -492,72 +545,59 @@ int ath11k_dp_rxbufs_replenish(struct at
  	num_remain = req_entries;
  
  	while (num_remain > 0) {
@@ -108,8 +111,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 -
 -			paddr = ath11k_dp_rx_pp_dma_addr(skb);
 -		} else {
--			skb = dev_alloc_skb(DP_RX_BUFFER_SIZE +
--					    DP_RX_BUFFER_ALIGN_SIZE);
+-			skb = ath11k_dp_rx_alloc_skb(rx_ring, DP_RX_BUFFER_SIZE +
+-						     DP_RX_BUFFER_ALIGN_SIZE);
 +		n = min(num_remain, ATH11K_DP_RX_REFILL_CHUNK);
 +		for (got = 0; got < n; got++) {
 +			skb = ath11k_dp_rx_refill_alloc(ab, rx_ring, &paddr);
@@ -118,10 +121,9 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 -
 -			if (!IS_ALIGNED((unsigned long)skb->data,
 -					DP_RX_BUFFER_ALIGN_SIZE)) {
--				skb_pull(skb,
--					 PTR_ALIGN(skb->data,
--						   DP_RX_BUFFER_ALIGN_SIZE) -
--					 skb->data);
+-				skb_reserve(skb,
+-					    PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
+-					    skb->data);
 -			}
 -
 -			paddr = dma_map_single(ab->dev, skb->data,
