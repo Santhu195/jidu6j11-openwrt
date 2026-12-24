@@ -343,7 +343,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  err_unmap_dma:
  	if (!ath11k_dp_rx_buf_is_pp(defrag_skb))
  		dma_unmap_single(ab->dev, paddr,
-@@ -4144,17 +4224,17 @@ ath11k_dp_process_rx_err_buf(struct ath1
+@@ -4144,20 +4224,20 @@ ath11k_dp_process_rx_err_buf(struct ath1
  	u16 msdu_len;
  	u32 hal_rx_desc_sz = ar->ab->hw_params.hal_desc_sz;
  
@@ -356,6 +356,9 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  			    buf_id);
 -		spin_unlock_bh(&rx_ring->idr_lock);
 +		spin_unlock_bh(&rx_ring->bufs_lock);
+ 		if (!drop)
+ 			ath11k_dp_rx_link_desc_return(ar->ab, ring_desc,
+ 						      HAL_WBM_REL_BM_ACT_PUT_IN_IDLE);
  		return -EINVAL;
  	}
  
