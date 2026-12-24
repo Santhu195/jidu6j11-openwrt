@@ -7,19 +7,6 @@ With channel auto, 160 MHz and acs_exclude_dfs '1', ACS finds no usable
 block when every 160 MHz channel requires DFS, leaving the radio down.
 Imported from openwrt/openwrt#26996.
 ---
-diff --git a/package/network/config/wifi-scripts/Makefile b/package/network/config/wifi-scripts/Makefile
-index a2c88bffdbd6a4..da7cfa6f88703f 100644
---- a/package/network/config/wifi-scripts/Makefile
-+++ b/package/network/config/wifi-scripts/Makefile
-@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
- 
- PKG_NAME:=wifi-scripts
- PKG_VERSION:=1.0
--PKG_RELEASE:=6
-+PKG_RELEASE:=7
- PKG_LICENSE:=GPL-2.0
- 
- PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
 diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 index 5d53e954a61cf4..7216e375e4245c 100644
 --- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
