@@ -362,8 +362,6 @@ required_ath11k = {
     "99061-wifi-ath11k-route-control-frames-to-their-own-RX-ring.patch",
     "99201-wifi-ath11k-hand-the-CPU-only-the-part-of-a-REO-buffer-the-device-wrote.patch",
     "9922-wifi-ath11k-give-the-refill-buffers-their-ids-a-chunk-at-a-time.patch",
-    "99702-wifi-ath11k-report-the-channel-access-delay.patch",
-    "99703-wifi-ath11k-count-the-frames-the-firmware-drops-per-station.patch",
     "99707-wifi-ath11k-print-the-age-of-the-oldest-queued-frame-per-TID.patch",
     "99805-wifi-ath11k-keep-voice-and-video-going-while-throttled.patch",
 }
@@ -424,14 +422,14 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 54 imported files comprise the RX correctness/performance chain,
+# The 52 imported files comprise the RX correctness/performance chain,
 # unique-STA check (956), 160 MHz NSS ratio (9521), CE waitqueue init (9561),
 # TX charge cleanup, station-aware drop accounting, flow-control,
 # AQL/TXQ scheduling, BH TXQ push (986/9923), batched TCL ring fill (9871),
 # batch peer lookup/free, TX buffer table (987), PPDU stats TLV filter (9904),
 # control-frame RX ring (99061), RX refill ring guard & chunk IDs (9906/9922),
 # partial REO DMA sync (99201), cleared TX status (99091), lazy ring reads (9911),
-# AHB DP-ring IRQ spreading (9928), latency/drop telemetry (99702/99703/99707),
+# AHB DP-ring IRQ spreading (9928), oldest-queued-frame age (99707),
 # and thermal VO/VI protection (99805).
 # are validated with the router's existing ath11k patch set.
 local_ath11k = {
@@ -444,8 +442,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 54:
-    sys.exit(f"expected exactly 54 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 52:
+    sys.exit(f"expected exactly 52 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
