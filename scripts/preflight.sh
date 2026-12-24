@@ -364,6 +364,13 @@ required_ath11k = {
     "9922-wifi-ath11k-give-the-refill-buffers-their-ids-a-chunk-at-a-time.patch",
     "99707-wifi-ath11k-print-the-age-of-the-oldest-queued-frame-per-TID.patch",
     "99805-wifi-ath11k-keep-voice-and-video-going-while-throttled.patch",
+    "968-wifi-ath11k-keep-the-cooling-device-across-a-firmware-recovery.patch",
+    "9681-wifi-ath11k-send-the-throttle-state-when-a-radio-starts.patch",
+    "9692-wifi-ath11k-replace-a-pairwise-key-in-place.patch",
+    "9693-wifi-ath11k-forget-a-key-the-firmware-failed-to-remove.patch",
+    "9694-wifi-ath11k-do-not-fail-a-station-state-change-down-the-list.patch",
+    "969711-wifi-ath11k-decide-for-each-REO-exception-entry-whether-it-is-dropped.patch",
+    "969712-wifi-ath11k-return-the-link-descriptor-of-a-dropped-RX-fragment.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -422,8 +429,11 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 52 imported files comprise the RX correctness/performance chain,
+# The 59 imported files comprise the RX correctness/performance chain,
 # unique-STA check (956), 160 MHz NSS ratio (9521), CE waitqueue init (9561),
+# cooling device recovery & start throttle state (968/9681),
+# PTK rekey & STA state fixes (9692/9693/9694),
+# REO exception drop & RX fragment link-desc return (969711/969712),
 # TX charge cleanup, station-aware drop accounting, flow-control,
 # AQL/TXQ scheduling, BH TXQ push (986/9923), batched TCL ring fill (9871),
 # batch peer lookup/free, TX buffer table (987), PPDU stats TLV filter (9904),
@@ -442,8 +452,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 52:
-    sys.exit(f"expected exactly 52 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 59:
+    sys.exit(f"expected exactly 59 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
