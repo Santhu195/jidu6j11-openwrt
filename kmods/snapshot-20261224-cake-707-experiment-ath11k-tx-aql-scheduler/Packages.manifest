@@ -1,5 +1,5 @@
 Package: base-files
-Version: 1738~6940081090
+Version: 1738~792357f2e9
 Depends: busybox, fstools, fwtool, jsonfilter, libc, netifd, openwrt-keyring, procd, procd-seccomp, ubi-utils, ucode, ucode-mod-digest, ucode-mod-fs, usign
 Provides: base-files-any
 Source: feeds/base/base-files
@@ -154,7 +154,7 @@ Section: kernel
 URL: https://wireless.wiki.kernel.org/en/users/drivers/ath11k
 Maintainer: Felix Fietkau <nbd@nbd.name>
 Architecture: aarch64_cortex-a53
-Installed-Size: 814295
+Installed-Size: 816671
 Description: This module adds support for Qualcomm Technologies 802.11ax family of chipsets.
 
 Package: kmod-ath11k-ahb

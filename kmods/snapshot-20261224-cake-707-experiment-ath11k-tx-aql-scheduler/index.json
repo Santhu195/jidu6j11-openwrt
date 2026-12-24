@@ -2,7 +2,7 @@
   "version": 2,
   "architecture": "aarch64_cortex-a53",
   "packages": {
-    "base-files": "1738~6940081090",
+    "base-files": "1738~792357f2e9",
     "block-mount": "2026.11.28~b5f65a44-r1",
     "dropbear": "2026.95-r2",
     "fstools": "2026.11.28~b5f65a44-r1",
