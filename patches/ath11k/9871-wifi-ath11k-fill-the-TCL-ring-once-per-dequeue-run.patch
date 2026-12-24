@@ -10,6 +10,10 @@ ath11k_dp_tx_idr_has_room(ab, tx_ring) signature and data_race(num_free).
 comes first in this tree and adds the airtime charge of each dequeued
 frame before ath11k_mac_tx() in the loop this patch rewrites; the new
 loop keeps that line before ath11k_mac_tx().
+Also re-sync the TCL source ring tail pointer (sync_hw_ptr=true) when
+src_num_free(..., false) returns 0: patch 9911 stops access_begin()
+from refreshing cached_tp on SRC rings, so without this fallback
+ath11k_mac_tx_push_txq() can spin forever on `goto again;` in softirq.
 
 Each frame a TXQ hands over took the TCL ring lock twice, read the
 hardware tail pointer three times and wrote the head pointer once. Take
@@ -24,8 +28,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 ---
  drivers/net/wireless/ath/ath11k/dp_tx.c | 37 ++++++++++----
  drivers/net/wireless/ath/ath11k/dp_tx.h |  2 +-
- drivers/net/wireless/ath/ath11k/mac.c   | 68 ++++++++++++++++---------
- 3 files changed, 72 insertions(+), 35 deletions(-)
+ drivers/net/wireless/ath/ath11k/mac.c   | 70 ++++++++++++++++---------
+ 3 files changed, 74 insertions(+), 35 deletions(-)
 
 --- a/drivers/net/wireless/ath/ath11k/dp_tx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_tx.c
@@ -154,7 +158,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	int ret;
  	u8 ring_id;
  
-@@ -10487,42 +10487,64 @@ static int ath11k_mac_tx_push_txq(struct
+@@ -10487,42 +10487,66 @@ static int ath11k_mac_tx_push_txq(struct
  	 * TCL ring or MSDU idr ends the whole round before a frame is taken
  	 * from the queue, and so does a frame the hardware refuses anyway,
  	 * as long as a frame in flight will restart it.
@@ -175,6 +179,8 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 +	spin_lock_bh(&tcl_ring->lock);
 +	ath11k_hal_srng_access_begin(ar->ab, tcl_ring);
 +	num_free = ath11k_hal_srng_src_num_free(ar->ab, tcl_ring, false);
++	if (!num_free)
++		num_free = ath11k_hal_srng_src_num_free(ar->ab, tcl_ring, true);
 +	avail = num_free;
 +
 +	ret = 0;
