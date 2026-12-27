@@ -663,7 +663,14 @@ router_defaults = (root / "files/etc/uci-defaults/97-preserve-router-settings").
 if "network.globals.packet_steering='0'" not in router_defaults:
     sys.exit("packet steering must remain disabled")
 
-required_package_patches = {"0002-tailscale-upgrade-cleanup.patch", "0003-tailscale-go-memory-controls.patch"}
+required_package_patches = {
+    "0001-tailscale-bump-1.106.8.patch",
+    "0002-tailscale-upgrade-cleanup.patch",
+    "0003-tailscale-go-memory-controls.patch",
+    "0004-miniupnpd-bump-2.3.14.patch",
+    "0005-fping-bump-5.6.patch",
+    "0006-mtr-bump-0.97.patch",
+}
 package_patch_dir = root / "patches/packages"
 missing_package_patches = sorted(name for name in required_package_patches if not (package_patch_dir / name).is_file())
 if missing_package_patches:
@@ -1208,20 +1215,29 @@ for module_pkg in kmod-ath11k kmod-ath11k-pci kmod-ath11k-ahb; do
 done
 endstep
 
-step "Verify AdGuard Home and Tailscale feed sources"
+step "Verify AdGuard Home, Tailscale, miniupnpd, fping and mtr feed sources"
 adguard_makefile="package/feeds/packages/adguardhome/Makefile"
 tailscale_makefile="package/feeds/packages/tailscale/Makefile"
 tailscale_init="package/feeds/packages/tailscale/files/tailscale.init"
+miniupnpd_makefile="package/feeds/packages/miniupnpd/Makefile"
+fping_makefile="package/feeds/packages/fping/Makefile"
+mtr_makefile="package/feeds/packages/mtr/Makefile"
 grep -Fxq 'PKG_VERSION:=1.0.3' "$adguard_makefile" || fail "AdGuard Home 1.0.3 missing in packages feed"
-grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.5"
+grep -Fxq 'PKG_VERSION:=1.106.8' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.8"
 grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package release bump missing"
 grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
 grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
 grep -Fq 'service_stopped()' "$tailscale_init" || fail "Tailscale cleanup hook missing"
 grep -Fq 'GOMEMLIMIT="$gomemlimit"' "$tailscale_init" || fail "Tailscale Go memory controls missing"
+grep -Fxq 'PKG_VERSION:=2.3.14' "$miniupnpd_makefile" || fail "miniupnpd version changed from 2.3.14"
+grep -Fxq 'PKG_VERSION:=5.6' "$fping_makefile" || fail "fping version changed from 5.6"
+grep -Fxq 'PKG_VERSION:=0.97' "$mtr_makefile" || fail "mtr version changed from 0.97"
 # Download only: verify source URLs and hashes without requiring build_dir host extractors.
 make package/feeds/packages/adguardhome/download -j1 V=s
 make package/feeds/packages/tailscale/download -j1 V=s
+make package/feeds/packages/miniupnpd/download -j1 V=s
+make package/feeds/packages/fping/download -j1 V=s
+make package/feeds/packages/mtr/download -j1 V=s
 endstep
 
 step "Verify merged iwinfo IPQ9574 device ID"

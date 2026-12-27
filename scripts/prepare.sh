@@ -462,20 +462,64 @@ printf 'PACKAGES_UPSTREAM_SHA=%s\n' "$PACKAGES_UPSTREAM_SHA" >> "$ROOT/build-inf
 for p in "$ROOT"/patches/packages/*.patch; do
   patch_name="$(basename "$p")"
   case "$patch_name" in
+    0001-tailscale-bump-1.106.8.patch)
+      tailscale_makefile="feeds/packages/net/tailscale/Makefile"
+      if grep -Fxq 'PKG_VERSION:=1.106.8' "$tailscale_makefile"; then
+        echo "Tailscale 1.106.8 already present in feed; skip duplicate bump patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile"; then
+        echo "::error::Unexpected Tailscale feed version; review 0001-tailscale-bump-1.106.8.patch"
+        exit 1
+      fi
+      ;;
     0002-tailscale-upgrade-cleanup.patch)
       tailscale_makefile="feeds/packages/net/tailscale/Makefile"
       tailscale_init="feeds/packages/net/tailscale/files/tailscale.init"
-      if grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" &&
+      if grep -Fxq 'PKG_VERSION:=1.106.8' "$tailscale_makefile" &&
          grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" &&
          grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" &&
          grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" &&
          grep -Fq 'service_stopped()' "$tailscale_init"; then
-        echo "Tailscale 1.106.5 upgrade fix already present; skip duplicate patch"
+        echo "Tailscale 1.106.8 upgrade fix already present; skip duplicate patch"
         continue
       fi
-      if ! grep -Fxq 'PKG_VERSION:=1.106.5' "$tailscale_makefile" ||
+      if ! grep -Fxq 'PKG_VERSION:=1.106.8' "$tailscale_makefile" ||
          ! grep -Fxq 'PKG_RELEASE:=1' "$tailscale_makefile"; then
         echo "::error::Unexpected Tailscale feed version/release; review the upgrade patch"
+        exit 1
+      fi
+      ;;
+    0004-miniupnpd-bump-2.3.14.patch)
+      miniupnpd_makefile="feeds/packages/net/miniupnpd/Makefile"
+      if grep -Fxq 'PKG_VERSION:=2.3.14' "$miniupnpd_makefile"; then
+        echo "miniupnpd 2.3.14 already present in feed; skip duplicate bump patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=2.3.11' "$miniupnpd_makefile"; then
+        echo "::error::Unexpected miniupnpd feed version; review 0004-miniupnpd-bump-2.3.14.patch"
+        exit 1
+      fi
+      ;;
+    0005-fping-bump-5.6.patch)
+      fping_makefile="feeds/packages/net/fping/Makefile"
+      if grep -Fxq 'PKG_VERSION:=5.6' "$fping_makefile"; then
+        echo "fping 5.6 already present in feed; skip duplicate bump patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=5.3' "$fping_makefile"; then
+        echo "::error::Unexpected fping feed version; review 0005-fping-bump-5.6.patch"
+        exit 1
+      fi
+      ;;
+    0006-mtr-bump-0.97.patch)
+      mtr_makefile="feeds/packages/net/mtr/Makefile"
+      if grep -Fxq 'PKG_VERSION:=0.97' "$mtr_makefile"; then
+        echo "mtr 0.97 already present in feed; skip duplicate bump patch"
+        continue
+      fi
+      if ! grep -Fxq 'PKG_VERSION:=0.95' "$mtr_makefile"; then
+        echo "::error::Unexpected mtr feed version; review 0006-mtr-bump-0.97.patch"
         exit 1
       fi
       ;;

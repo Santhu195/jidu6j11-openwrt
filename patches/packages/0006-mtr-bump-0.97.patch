@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Santhu195 <santhoshgowda.ec@gmail.com>
+Date: Sun, 27 Dec 2026 14:09:00 +0000
+Subject: [PATCH] mtr: update to 0.97
+
+Bump mtr from 0.95-3 to 0.97-1 using verified upstream codeload archive.
+---
+ net/mtr/Makefile | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/net/mtr/Makefile b/net/mtr/Makefile
+--- a/net/mtr/Makefile
++++ b/net/mtr/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=mtr
+-PKG_VERSION:=0.95
+-PKG_RELEASE:=3
++PKG_VERSION:=0.97
++PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://codeload.github.com/traviscross/mtr/tar.gz/v$(PKG_VERSION)?
+-PKG_HASH:=12490fb660ba5fb34df8c06a0f62b4f9cbd11a584fc3f6eceda0a99124e8596f
++PKG_HASH:=ac613e53c982300f3c6c1111be0e07e27271a7fec8a15d37f1c32a7a8c365d75
+ 
+ PKG_MAINTAINER:=Jonathan McCrohan <jmccrohan@gmail.com>
+ PKG_LICENSE:=GPL-2.0-or-later

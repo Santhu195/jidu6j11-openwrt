@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Santhu195 <santhoshgowda.ec@gmail.com>
+Date: Sun, 27 Dec 2026 14:09:00 +0000
+Subject: [PATCH] fping: update to 5.6
+
+Includes monotonic clock timing fix, loop/outage overflow fixes, and
+--print-reply-dst / --oiface / --frag options.
+---
+ net/fping/Makefile | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/net/fping/Makefile b/net/fping/Makefile
+--- a/net/fping/Makefile
++++ b/net/fping/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=fping
+-PKG_VERSION:=5.3
++PKG_VERSION:=5.6
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://fping.org/dist
+-PKG_HASH:=d57bd0141aea082e3adfc198bfc3db5dfd12a7014c7c2655e97f61cd54901d0e
++PKG_HASH:=fb5a15e1ad5ce8f287383d985ba18818c83d2460c7a5df4f65b2362300035d93
+ 
+ PKG_MAINTAINER:=Nikil Mehta <nikil.mehta@gmail.com>
+ PKG_LICENSE:=BSD-4-Clause
