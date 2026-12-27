@@ -217,20 +217,20 @@ if [[ ! -f "$mac80211_makefile" ]]; then
 fi
 mac80211_release_count="$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile" || true)"
 mac80211_release="$(sed -n 's/^PKG_RELEASE:=//p' "$mac80211_makefile")"
-if [[ "$mac80211_release_count" != "1" || ( "$mac80211_release" != "23" && "$mac80211_release" != "24" ) ]]; then
-  echo "::error::Expected exactly one mac80211 PKG_RELEASE:=23 or 24 after PR #27480; found count=$mac80211_release_count value=$mac80211_release"
+if [[ "$mac80211_release_count" != "1" || ( "$mac80211_release" != "23" && "$mac80211_release" != "24" && "$mac80211_release" != "25" ) ]]; then
+  echo "::error::Expected exactly one mac80211 PKG_RELEASE:=23, 24, or 25 after PR #27480; found count=$mac80211_release_count value=$mac80211_release"
   exit 1
 fi
-sed -i -E 's/^PKG_RELEASE:=(23|24)$/PKG_RELEASE:=25/' "$mac80211_makefile"
+sed -i -E 's/^PKG_RELEASE:=(23|24|25)$/PKG_RELEASE:=26/' "$mac80211_makefile"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || {
   echo "::error::mac80211 release field became ambiguous after bump"
   exit 1
 }
-grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || {
-  echo "::error::Guarded mac80211 release bump 23 -> 25 failed"
+grep -Fxq 'PKG_RELEASE:=26' "$mac80211_makefile" || {
+  echo "::error::Guarded mac80211 release bump ${mac80211_release} -> 26 failed"
   exit 1
 }
-echo "Guarded mac80211 release bump applied: 23 -> 25"
+echo "Guarded mac80211 release bump applied: ${mac80211_release} -> 26"
 
 # Overlay only new files or byte-identical files. Never overwrite an upstream
 # file silently: a collision usually means a patch is stale or targets changed.

@@ -125,12 +125,12 @@ for key in ("QOSMATE_COMMIT", "QOSMATE_LUCI_COMMIT"):
         sys.exit(f"{key} must be a full 40-character commit SHA")
 
 expected_qosmate_revisions = {
-    "QOSMATE_COMMIT": "b717f1ed99bd24b5b8300c51d86bb8cc29d736bd",
-    "QOSMATE_LUCI_COMMIT": "4f4bc567427b8679c750c5c7ceb85a5d0df9e95a",
+    "QOSMATE_COMMIT": "be5c02e07b39765e62c486a942777c9a63e4ec5e",
+    "QOSMATE_LUCI_COMMIT": "ae2a3cd8c62ef13079ac4d909dd4407ebcbc951d",
 }
 for key, revision in expected_qosmate_revisions.items():
     if pins[key] != revision:
-        sys.exit(f"{key} must remain pinned to reviewed QoSmate v1.10.1 revision {revision}")
+        sys.exit(f"{key} must remain pinned to reviewed QoSmate v1.11.0 revision {revision}")
 
 for directory in (root / "patches/openwrt", root / "patches/packages",
                   root / "patches/qosmate", root / "patches/ath11k", root / "patches/subsys",
@@ -423,7 +423,7 @@ for token in (
     '881d1a4a5c78c165d3ee1d699a0671364a64fd6e',
     'Rebased exact upstream PR #27480 ath11k 958 patch',
     'copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"',
-    'PKG_RELEASE:=25',
+    'PKG_RELEASE:=26',
     'echo "CONFIG_TOOLCHAINOPTS=y" >> .config',
     'echo "# CONFIG_GDB is not set" >> .config',
     'Compile-only validation: target GDB disabled',
@@ -684,10 +684,10 @@ step "Verify guarded mac80211 package release"
 mac80211_makefile="$ROOT/openwrt/package/kernel/mac80211/Makefile"
 [[ -f "$mac80211_makefile" ]] || fail "prepared mac80211 Makefile is missing"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || fail "prepared mac80211 Makefile must contain exactly one PKG_RELEASE field"
-grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || fail "prepared mac80211 release must be 25 after the ath11k TX/AQL overlay"
+grep -Fxq 'PKG_RELEASE:=26' "$mac80211_makefile" || fail "prepared mac80211 release must be 26 after the ath11k TX/AQL overlay"
 endstep
 
-step "Verify QoSmate v1.10.1 native APK packaging metadata"
+step "Verify QoSmate v1.11.0 native APK packaging metadata"
 qosmate_backend="$ROOT/openwrt/package/qosmate"
 qosmate_frontend="$ROOT/openwrt/package/luci-app-qosmate"
 qosmate_fixups="$qosmate_backend/file_fixups.txt"
@@ -697,8 +697,8 @@ qosmate_pkg_defaults="$qosmate_backend/etc/uci-defaults/90-qosmate-package"
 qosmate_makefile="$qosmate_backend/Makefile"
 qosmate_acl="$qosmate_frontend/root/usr/share/rpcd/acl.d/luci-app-qosmate.json"
 
-[[ -f "$qosmate_fixups" ]] || fail "QoSmate v1.10.1 file_fixups.txt is missing"
-[[ -s "$qosmate_pkg_defaults" ]] || fail "QoSmate v1.10.1 90-qosmate-package uci-defaults script is missing"
+[[ -f "$qosmate_fixups" ]] || fail "QoSmate v1.11.0 file_fixups.txt is missing"
+[[ -s "$qosmate_pkg_defaults" ]] || fail "QoSmate v1.11.0 90-qosmate-package uci-defaults script is missing"
 qosmate_mappings=(
   "/etc/qosmate.sh=/usr/lib/qosmate/qosmate.sh"
   "/etc/qosmate-autorate.sh=/usr/lib/qosmate/qosmate-autorate.sh"
@@ -718,7 +718,7 @@ qosmate_source_files=(
   etc/init.d/qosmate-autorate
 )
 for source_file in "${qosmate_source_files[@]}"; do
-  [[ -s "$qosmate_backend/$source_file" ]] || fail "QoSmate v1.10.1 source file missing: $source_file"
+  [[ -s "$qosmate_backend/$source_file" ]] || fail "QoSmate v1.11.0 source file missing: $source_file"
 done
 
 qosmate_libraries=(
@@ -738,15 +738,15 @@ grep -Fq 'QOSMATE_AUTORATE_SCRIPT=${QOSMATE_LIB_DIR}/qosmate-autorate.sh' "$qosm
 grep -Fq 'QOSMATE_AUTORATE_TC_SCRIPT=${QOSMATE_LIB_DIR}/qosmate-autorate-tc.sh' "$qosmate_init" || fail "QoSmate autorate TC path is not under /usr/lib/qosmate"
 grep -Fq 'AUTORATE_SCRIPT=/usr/lib/qosmate/qosmate-autorate.sh' "$qosmate_autorate_init" || fail "QoSmate autorate service does not target its /usr/lib script"
 
-# v1.10.1 builds natively as UPD_CHANNEL="package" (self-updater disabled).
-grep -Fq 'UPD_CHANNEL="package"' "$qosmate_makefile" || fail "QoSmate v1.10.1 Makefile does not set UPD_CHANNEL=package"
+# v1.11.0 builds natively as UPD_CHANNEL="package" (self-updater disabled).
+grep -Fq 'UPD_CHANNEL="package"' "$qosmate_makefile" || fail "QoSmate v1.11.0 Makefile does not set UPD_CHANNEL=package"
 grep -Fq '+coreutils-sleep' "$qosmate_makefile" || fail "QoSmate runtime dependency +coreutils-sleep is missing"
 grep -Fq './etc/init.d/qosmate ./etc/init.d/qosmate-autorate $(1)/etc/init.d/' "$qosmate_makefile" || fail "QoSmate autorate init service is not packaged"
 grep -Fq './etc/qosmate.sh ./etc/qosmate-autorate.sh $(1)/usr/lib/qosmate/' "$qosmate_makefile" || fail "QoSmate autorate daemon is not packaged under /usr/lib/qosmate"
 grep -Fq './etc/qosmate-autorate-tc.sh' "$qosmate_makefile" || fail "QoSmate autorate TC helper is not packaged"
 grep -Fq '90-qosmate-package' "$qosmate_makefile" || fail "QoSmate package uci-defaults script is not packaged"
 
-[[ -f "$qosmate_acl" ]] || fail "QoSmate v1.10.1 LuCI ACL is missing"
+[[ -f "$qosmate_acl" ]] || fail "QoSmate v1.11.0 LuCI ACL is missing"
 if grep -Fq '"/etc/qosmate.sh"' "$qosmate_acl"; then
   fail "QoSmate LuCI ACL still grants access to the retired /etc/qosmate.sh path"
 fi
@@ -977,7 +977,7 @@ PY
   fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
 fi
 mac80211_makefile="package/kernel/mac80211/Makefile"
-grep -Fxq 'PKG_RELEASE:=25' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 25)"
+grep -Fxq 'PKG_RELEASE:=26' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 26)"
 python3 - <<'PY'
 from pathlib import Path
 import re
