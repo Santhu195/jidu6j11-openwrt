@@ -4,12 +4,13 @@ Date: Sun, 27 Dec 2026 14:09:00 +0000
 Subject: [PATCH] mtr: update to 0.97
 
 Bump mtr from 0.95-3 to 0.97-1 using verified upstream codeload archive.
-Pass --without-ncursesw and --disable-braille so mtr builds cleanly
-against OpenWrt's +libncurses dependency without failing on missing
-addwstr() declarations under GCC 15.
+Move CONFIGURE_ARGS after include $(INCLUDE_DIR)/package.mk because
+include/package-defaults.mk resets CONFIGURE_ARGS with '=', which wiped
+out --without-gtk, --without-ncursesw, --disable-braille, and ipv6
+selection and caused GCC 15 to fail on addwstr() in ui/curses.c.
 ---
- net/mtr/Makefile | 8 +++++---
- 1 file changed, 5 insertions(+), 3 deletions(-)
+ net/mtr/Makefile | 16 +++++++++-------
+ 1 file changed, 9 insertions(+), 7 deletions(-)
 
 diff --git a/net/mtr/Makefile b/net/mtr/Makefile
 --- a/net/mtr/Makefile
@@ -30,12 +31,21 @@ diff --git a/net/mtr/Makefile b/net/mtr/Makefile
  
  PKG_MAINTAINER:=Jonathan McCrohan <jmccrohan@gmail.com>
  PKG_LICENSE:=GPL-2.0-or-later
-@@ -27,5 +27,7 @@
+@@ -25,10 +25,12 @@
+ PKG_FIXUP:=autoreconf
+ PKG_BUILD_FLAGS:=gc-sections
  
- CONFIGURE_ARGS += \
- 	--without-gtk \
+-CONFIGURE_ARGS += \
+-	--without-gtk \
+-	$(call autoconf_bool,CONFIG_IPV6,ipv6)
+-
+ include $(INCLUDE_DIR)/package.mk
++
++CONFIGURE_ARGS += \
++	--without-gtk \
 +	--without-ncursesw \
 +	--disable-braille \
- 	$(call autoconf_bool,CONFIG_IPV6,ipv6)
++	$(call autoconf_bool,CONFIG_IPV6,ipv6)
  
- include $(INCLUDE_DIR)/package.mk
+ define Package/mtr/Default
+ 	SECTION:=net

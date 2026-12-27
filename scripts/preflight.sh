@@ -1232,6 +1232,16 @@ grep -Fq 'GOMEMLIMIT="$gomemlimit"' "$tailscale_init" || fail "Tailscale Go memo
 grep -Fxq 'PKG_VERSION:=2.3.14' "$miniupnpd_makefile" || fail "miniupnpd version changed from 2.3.14"
 grep -Fxq 'PKG_VERSION:=5.6' "$fping_makefile" || fail "fping version changed from 5.6"
 grep -Fxq 'PKG_VERSION:=0.97' "$mtr_makefile" || fail "mtr version changed from 0.97"
+python3 - "$mtr_makefile" <<'PY'
+import sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text()
+inc_pos = text.find("include $(INCLUDE_DIR)/package.mk")
+nw_pos = text.find("--without-ncursesw")
+br_pos = text.find("--disable-braille")
+if inc_pos < 0 or nw_pos < inc_pos or br_pos < inc_pos:
+    sys.exit("mtr CONFIGURE_ARGS (--without-ncursesw / --disable-braille) must appear after include $(INCLUDE_DIR)/package.mk")
+PY
 # Download only: verify source URLs and hashes without requiring build_dir host extractors.
 make package/feeds/packages/adguardhome/download -j1 V=s
 make package/feeds/packages/tailscale/download -j1 V=s
