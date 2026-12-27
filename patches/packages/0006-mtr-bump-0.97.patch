@@ -4,9 +4,12 @@ Date: Sun, 27 Dec 2026 14:09:00 +0000
 Subject: [PATCH] mtr: update to 0.97
 
 Bump mtr from 0.95-3 to 0.97-1 using verified upstream codeload archive.
+Pass --without-ncursesw and --disable-braille so mtr builds cleanly
+against OpenWrt's +libncurses dependency without failing on missing
+addwstr() declarations under GCC 15.
 ---
- net/mtr/Makefile | 6 +++---
- 1 file changed, 3 insertions(+), 3 deletions(-)
+ net/mtr/Makefile | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
 
 diff --git a/net/mtr/Makefile b/net/mtr/Makefile
 --- a/net/mtr/Makefile
@@ -27,3 +30,12 @@ diff --git a/net/mtr/Makefile b/net/mtr/Makefile
  
  PKG_MAINTAINER:=Jonathan McCrohan <jmccrohan@gmail.com>
  PKG_LICENSE:=GPL-2.0-or-later
+@@ -27,5 +27,7 @@
+ 
+ CONFIGURE_ARGS += \
+ 	--without-gtk \
++	--without-ncursesw \
++	--disable-braille \
+ 	$(call autoconf_bool,CONFIG_IPV6,ipv6)
+ 
+ include $(INCLUDE_DIR)/package.mk
