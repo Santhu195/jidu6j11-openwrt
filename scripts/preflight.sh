@@ -264,11 +264,13 @@ patch_check = subprocess.run(["git", "apply", "--numstat",
 if patch_check.returncode:
     sys.exit("malformed retained 730-04 patch: " + patch_check.stderr.strip())
 
-expected_gso = set()
+expected_gso = {
+    "719-v7.4-net-skbuff-don-t-BUG-on-bad-arguments-to-pskb_expand_head.patch",
+}
 gso_dir = root / "tree/target/linux/generic/backport-6.18"
 present_gso = {p.name for p in gso_dir.glob("*.patch")} if gso_dir.exists() else set()
 if present_gso != expected_gso:
-    sys.exit("Generic backport overlay must be empty (QPIC 438-01..03 merged upstream in 7200505f03; 652 comes from PR #27039; 654-01/02 are in Linux 6.18.68+)")
+    sys.exit(f"Generic backport overlay mismatch: expected {sorted(expected_gso)}, found {sorted(present_gso)}")
 if not (root / "experiments/stability/24658-ath11k-dp-rx-msdu-coalesce-uaf.patch").is_file():
     sys.exit("conditional PR #24658 isolated UAF patch source is missing")
 
@@ -371,6 +373,8 @@ required_ath11k = {
     "9694-wifi-ath11k-do-not-fail-a-station-state-change-down-the-list.patch",
     "969711-wifi-ath11k-decide-for-each-REO-exception-entry-whether-it-is-dropped.patch",
     "969712-wifi-ath11k-return-the-link-descriptor-of-a-dropped-RX-fragment.patch",
+    "9682-wifi-ath11k-register-all-cooling-devices-without-HWMON.patch",
+    "96976-wifi-ath11k-reconnect-the-stations-of-an-AP-after-a-restart.patch",
 }
 ath11k_dir = root / "patches/ath11k"
 missing_ath11k = sorted(name for name in required_ath11k if not (ath11k_dir / name).is_file())
@@ -429,11 +433,12 @@ for token in (
     if token not in prepare_script:
         sys.exit("prepare.sh is missing the guarded PR #27480 ath11k 958 replacement: " + token)
 
-# The 59 imported files comprise the RX correctness/performance chain,
+# The 61 imported files comprise the RX correctness/performance chain,
 # unique-STA check (956), 160 MHz NSS ratio (9521), CE waitqueue init (9561),
-# cooling device recovery & start throttle state (968/9681),
+# cooling device recovery, start throttle state & non-HWMON multi-radio registration (968/9681/9682),
 # PTK rekey & STA state fixes (9692/9693/9694),
 # REO exception drop & RX fragment link-desc return (969711/969712),
+# AP client reconnect after firmware restart (96976),
 # TX charge cleanup, station-aware drop accounting, flow-control,
 # AQL/TXQ scheduling, BH TXQ push (986/9923), batched TCL ring fill (9871),
 # batch peer lookup/free, TX buffer table (987), PPDU stats TLV filter (9904),
@@ -452,8 +457,8 @@ local_ath11k = {
     "9920-wifi-ath11k-pack-peer-cache-in-skb-rxcb.patch",
 }
 imported_ath11k = required_ath11k - local_ath11k
-if len(imported_ath11k) != 59:
-    sys.exit(f"expected exactly 59 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
+if len(imported_ath11k) != 61:
+    sys.exit(f"expected exactly 61 imported ath11k RX/TX/AQL patches, found {len(imported_ath11k)}")
 for patch_name in sorted(imported_ath11k):
     patch_data = (ath11k_dir / patch_name).read_bytes()
     if bytes([13]) in patch_data:
