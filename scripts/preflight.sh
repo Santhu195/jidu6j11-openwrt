@@ -423,7 +423,7 @@ for token in (
     '881d1a4a5c78c165d3ee1d699a0671364a64fd6e',
     'Rebased exact upstream PR #27480 ath11k 958 patch',
     'copy_overlay_tree "$ROOT/patches/subsys" package/kernel/mac80211/patches/subsys "mac80211-subsys"',
-    'PKG_RELEASE:=26',
+    'PKG_RELEASE:=27',
     'echo "CONFIG_TOOLCHAINOPTS=y" >> .config',
     'echo "# CONFIG_GDB is not set" >> .config',
     'Compile-only validation: target GDB disabled',
@@ -664,7 +664,6 @@ if "network.globals.packet_steering='0'" not in router_defaults:
     sys.exit("packet steering must remain disabled")
 
 required_package_patches = {
-    "0001-tailscale-bump-1.106.8.patch",
     "0002-tailscale-upgrade-cleanup.patch",
     "0003-tailscale-go-memory-controls.patch",
     "0004-miniupnpd-bump-2.3.14.patch",
@@ -691,7 +690,7 @@ step "Verify guarded mac80211 package release"
 mac80211_makefile="$ROOT/openwrt/package/kernel/mac80211/Makefile"
 [[ -f "$mac80211_makefile" ]] || fail "prepared mac80211 Makefile is missing"
 [[ "$(grep -c '^PKG_RELEASE:=' "$mac80211_makefile")" == "1" ]] || fail "prepared mac80211 Makefile must contain exactly one PKG_RELEASE field"
-grep -Fxq 'PKG_RELEASE:=26' "$mac80211_makefile" || fail "prepared mac80211 release must be 26 after the ath11k TX/AQL overlay"
+grep -Fxq 'PKG_RELEASE:=27' "$mac80211_makefile" || fail "prepared mac80211 release must be 27 after the ath11k TX/AQL overlay"
 endstep
 
 step "Verify QoSmate v1.11.0 native APK packaging metadata"
@@ -984,7 +983,7 @@ PY
   fail "mac80211/ath11k patch preparation failed; reject and source context printed above"
 fi
 mac80211_makefile="package/kernel/mac80211/Makefile"
-grep -Fxq 'PKG_RELEASE:=26' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 26)"
+grep -Fxq 'PKG_RELEASE:=27' "$mac80211_makefile" || fail "mac80211 CPU/RX port release bump is missing (expected 27)"
 python3 - <<'PY'
 from pathlib import Path
 import re
@@ -1223,7 +1222,7 @@ miniupnpd_makefile="package/feeds/packages/miniupnpd/Makefile"
 fping_makefile="package/feeds/packages/fping/Makefile"
 mtr_makefile="package/feeds/packages/mtr/Makefile"
 grep -Fxq 'PKG_VERSION:=1.0.3' "$adguard_makefile" || fail "AdGuard Home 1.0.3 missing in packages feed"
-grep -Fxq 'PKG_VERSION:=1.106.8' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.8"
+grep -Fxq 'PKG_VERSION:=1.106.7' "$tailscale_makefile" || fail "Tailscale version changed from 1.106.7"
 grep -Fxq 'PKG_RELEASE:=2' "$tailscale_makefile" || fail "Tailscale package release bump missing"
 grep -Fq 'service_running || /usr/sbin/tailscaled --cleanup' "$tailscale_init" || fail "Tailscale upgrade cleanup guard missing"
 grep -Fq 'procd_set_param file /usr/sbin/tailscaled' "$tailscale_init" || fail "Tailscale procd file watch missing"
