@@ -15,8 +15,8 @@ index d9479102ad9da0..6eaba948bd1294 100644
  include $(TOPDIR)/rules.mk
  
  PKG_NAME:=netifd
--PKG_RELEASE:=3
-+PKG_RELEASE:=4
+-PKG_RELEASE:=4
++PKG_RELEASE:=5
  
  PKG_SOURCE_PROTO:=git
  PKG_SOURCE_URL=$(PROJECT_GIT)/project/netifd.git
